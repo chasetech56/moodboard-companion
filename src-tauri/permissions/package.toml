@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "allow-export-board-package"
+description = "Allows zipping a board's whole folder to a file the user chose, for manual hand-off/backup."
+commands.allow = ["export_board_package"]
+
+[[permission]]
+identifier = "allow-import-board-package"
+description = "Allows extracting a .zip board package the user chose into a new board under ~/Moodboards."
+commands.allow = ["import_board_package"]

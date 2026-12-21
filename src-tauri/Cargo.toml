@@ -1,0 +1,33 @@
+[package]
+name = "moodboard-companion"
+version = "0.1.0"
+description = "A mood board that docks beside your design tool"
+edition = "2021"
+
+[lib]
+name = "moodboard_companion_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+ttf-parser = "0.25"
+tauri-plugin-global-shortcut = "2"
+# PNG decode (Windows/Linux PDF-export fallback, export.rs's `pdf` module)
+# and encode (the shelf's clipboard capture, shelf.rs) — needed on every
+# platform now, so no longer gated to non-macOS the way it was when this
+# only served the PDF fallback.
+png = "0.17"
+# Reads the system clipboard for the shelf's background capture (shelf.rs).
+# Cross-platform (macOS/Windows/Linux) with no extra setup needed — a rare
+# case where "Mac first" didn't cost anything extra.
+arboard = "3"
+# Only for `tokio::time::sleep` in the shelf's polling loop — tauri already
+# runs its own tokio runtime internally (`tauri::async_runtime::spawn`
+# schedules onto it); this just gets us the `time` feature on top of it.
+tokio = { version = "1", features = ["time"] }

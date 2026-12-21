@@ -1,0 +1,24 @@
+[[permission]]
+identifier = "allow-choose-save-path"
+description = "Allows showing a native Save As dialog for board/palette exports."
+commands.allow = ["choose_save_path"]
+
+[[permission]]
+identifier = "allow-choose-folder"
+description = "Allows showing a native folder-picker dialog (used by the Shelf's custom watched folder)."
+commands.allow = ["choose_folder"]
+
+[[permission]]
+identifier = "allow-choose-open-file"
+description = "Allows showing a native Open file dialog (used by Import board package…)."
+commands.allow = ["choose_open_file"]
+
+[[permission]]
+identifier = "allow-write-export-file"
+description = "Allows writing an exported file (PNG, ASE, CSS, JSON) to a path the user chose."
+commands.allow = ["write_export_file"]
+
+[[permission]]
+identifier = "allow-write-png-as-pdf"
+description = "Allows converting an exported board PNG to a single-page PDF."
+commands.allow = ["write_png_as_pdf"]

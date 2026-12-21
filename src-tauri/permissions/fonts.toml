@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "allow-list-system-fonts"
+description = "Allows listing font families installed on this Mac, for the font inspector's search."
+commands.allow = ["list_system_fonts"]
+
+[[permission]]
+identifier = "allow-list-google-fonts"
+description = "Allows fetching the Google Fonts catalog's family names, for the font inspector's search."
+commands.allow = ["list_google_fonts"]

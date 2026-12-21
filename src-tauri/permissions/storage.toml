@@ -1,0 +1,49 @@
+[[permission]]
+identifier = "allow-save-board"
+description = "Allows saving the board to a folder on disk."
+commands.allow = ["save_board"]
+
+[[permission]]
+identifier = "allow-list-boards"
+description = "Allows listing the boards saved on disk, for the Home screen."
+commands.allow = ["list_boards"]
+
+[[permission]]
+identifier = "allow-load-board"
+description = "Allows loading one saved board from disk by folder name."
+commands.allow = ["load_board"]
+
+[[permission]]
+identifier = "allow-save-thumbnail"
+description = "Allows backfilling a missing thumbnail file for an image saved before thumbnails existed."
+commands.allow = ["save_thumbnail"]
+
+[[permission]]
+identifier = "allow-load-thumbnail"
+description = "Allows reading one image's thumbnail, for a Home screen board card."
+commands.allow = ["load_thumbnail"]
+
+[[permission]]
+identifier = "allow-load-image"
+description = "Allows reading one image's full-resolution original on demand, once something actually needs it at full detail."
+commands.allow = ["load_image"]
+
+[[permission]]
+identifier = "allow-get-boards-dir"
+description = "Allows reading the absolute ~/Moodboards path, for the Settings screen."
+commands.allow = ["get_boards_dir"]
+
+[[permission]]
+identifier = "allow-reveal-boards-dir"
+description = "Allows opening ~/Moodboards in Finder, from the Settings screen."
+commands.allow = ["reveal_boards_dir"]
+
+[[permission]]
+identifier = "allow-duplicate-board"
+description = "Allows copying a board's folder to a new one under a new name, for Save As."
+commands.allow = ["duplicate_board"]
+
+[[permission]]
+identifier = "allow-delete-board"
+description = "Allows permanently deleting a board's whole folder, from the Home screen."
+commands.allow = ["delete_board"]

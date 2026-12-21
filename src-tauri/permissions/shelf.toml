@@ -1,0 +1,39 @@
+[[permission]]
+identifier = "allow-start-shelf-watch"
+description = "Allows turning on background watching of the clipboard/Desktop for new reference images (the Shelf)."
+commands.allow = ["start_shelf_watch"]
+
+[[permission]]
+identifier = "allow-stop-shelf-watch"
+description = "Allows turning off the Shelf's background watching."
+commands.allow = ["stop_shelf_watch"]
+
+[[permission]]
+identifier = "allow-list-shelf-items"
+description = "Allows listing the images currently sitting in the Shelf."
+commands.allow = ["list_shelf_items"]
+
+[[permission]]
+identifier = "allow-load-shelf-image"
+description = "Allows reading one Shelf image, for its thumbnail in the Shelf panel."
+commands.allow = ["load_shelf_image"]
+
+[[permission]]
+identifier = "allow-remove-shelf-item"
+description = "Allows removing one image from the Shelf (placed on a board, or dismissed)."
+commands.allow = ["remove_shelf_item"]
+
+[[permission]]
+identifier = "allow-clear-shelf"
+description = "Allows clearing every image out of the Shelf at once."
+commands.allow = ["clear_shelf"]
+
+[[permission]]
+identifier = "allow-set-shelf-max-items"
+description = "Allows changing the Shelf's item cap."
+commands.allow = ["set_shelf_max_items"]
+
+[[permission]]
+identifier = "allow-set-shelf-watch-folder"
+description = "Allows setting/clearing the Shelf's second custom watched folder."
+commands.allow = ["set_shelf_watch_folder"]

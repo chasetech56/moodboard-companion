@@ -1,0 +1,786 @@
+/*
+ * Neutral UI so the board's own colors read true — true in both themes:
+ * swatches, images and other board *content* are never touched by any of
+ * this, only the app's own chrome (backgrounds, borders, button fills).
+ * --accent/--accent-soft/--accent-text are overridden at runtime by
+ * src/lib/settings.ts's applyAccent() when the user picks a custom accent;
+ * the values below are just the light-theme starting point.
+ */
+:root {
+  --bg: #fafafa;
+  --canvas: #dcdcdc;
+  --dot: #c2c2c2;
+  --line: #c8c8c8;
+  --line-strong: #9a9a9a;
+  --text: #1f1f1f;
+  --muted: #5e5e5e;
+  --surface: #fff;
+  --track: #ececec;
+  --invert-bg: #1f1f1f;
+  --invert-text: #fff;
+  --accent: #2f6fed;
+  --accent-soft: #e4ecfd;
+  --accent-text: #1f4fb0;
+  --radius: 8px;
+  --page-bg: #f2f2f2;
+  /* A note's own paper color — split out from --surface so it can keep its
+     yellow identity in both themes (see the dark-theme blocks below) while
+     still reading at proper contrast against the text it inherits --text
+     for; a note's actual content stays literal in every other sense (no
+     per-board customization), this is app chrome, not board content. */
+  --note-bg: #fff8d6;
+  --note-border: #e2d58a;
+  /* A comment's own color, split out the same way --note-bg is — a distinct
+     light blue so feedback reads as a different kind of item from a note's
+     board content at a glance, in both themes. */
+  --comment-bg: #e3f0ff;
+  --comment-border: #a9c9ed;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  font-size: 13px;
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+/*
+ * Dark theme: "system" (the default) applies this under prefers-color-scheme
+ * with no explicit attribute; picking Dark/Light in Settings sets
+ * data-theme directly and wins regardless of the OS setting. --accent/
+ * --accent-soft/--accent-text are deliberately NOT redefined here — they're
+ * already set inline by applyAccent() for both themes (computed from the
+ * same accent hex, just with different target lightness per theme — see
+ * src/lib/settings.ts), so redeclaring them here would only fight that.
+ */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1c1c1e;
+    --canvas: #141416;
+    --dot: #333335;
+    --line: #3a3a3c;
+    --line-strong: #525254;
+    --text: #f0f0f0;
+    --muted: #9a9a9e;
+    --surface: #2c2c2e;
+    --track: #3a3a3c;
+    --invert-bg: #f0f0f0;
+    --invert-text: #1c1c1e;
+    --page-bg: #151516;
+    /* Kept yellow (not just --surface) but darkened well past the light
+       value — at full brightness against a dark canvas it read as a jarring
+       blown-out rectangle, and more importantly left --text's dark value
+       (near-white) at an unreadable ~1:1 against it. This pairing is 9:1. */
+    --note-bg: #4a4020;
+    --note-border: #7a6834;
+    --comment-bg: #203044;
+    --comment-border: #3a5068;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1c1c1e;
+  --canvas: #141416;
+  --dot: #333335;
+  --line: #3a3a3c;
+  --line-strong: #525254;
+  --text: #f0f0f0;
+  --muted: #9a9a9e;
+  --surface: #2c2c2e;
+  --track: #3a3a3c;
+  --invert-bg: #f0f0f0;
+  --invert-text: #1c1c1e;
+  --page-bg: #151516;
+  --note-bg: #4a4020;
+  --note-border: #7a6834;
+  --comment-bg: #203044;
+  --comment-border: #3a5068;
+}
+
+/*
+ * html/body/#root are deliberately left without a background: the window is
+ * `"transparent": true` (tauri.conf.json) so Float mode can show real
+ * desktop-through-the-window transparency via its opacity slider. Every
+ * other mode (and the loading screen) paints its own fully opaque
+ * background below, covering the whole window, so this change is otherwise
+ * invisible — only `.app.mode-float`'s inline background (App.tsx) is ever
+ * less than fully opaque.
+ */
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; overflow: hidden; }
+button, input, select, textarea { font: inherit; color: inherit; }
+input[type="range"], input[type="checkbox"] { accent-color: var(--accent); }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.muted { color: var(--muted); }
+.label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+
+.app { height: 100%; display: flex; flex-direction: column; background: var(--bg); }
+.app-loading { height: 100%; display: flex; align-items: center; justify-content: center; color: var(--muted); background: var(--bg); }
+
+/* Top bar */
+.topbar { height: 48px; flex-shrink: 0; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.topbar.compact { gap: 6px; padding: 0 8px; height: 44px; }
+.board-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+.file-btn, .pin, .panel-toggle { height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); display: inline-flex; align-items: center; gap: 6px; }
+.pin.on, .panel-toggle.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+.file-btn { cursor: pointer; }
+.zoom { padding: 0 8px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.save-status { font-size: 12px; color: var(--muted); }
+.save-status-error { color: #b3261e; }
+.spacer { flex: 1; align-self: stretch; }
+.breadcrumb-link { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; padding: 0; font-size: 13px; color: var(--muted); }
+.breadcrumb-link:hover { color: var(--accent-text); }
+.breadcrumb-sep { font-size: 13px; color: var(--muted); }
+
+/* Tab bar (open boards) */
+.tab-bar {
+  display: flex; align-items: stretch; gap: 2px; height: 36px; flex-shrink: 0; padding: 4px 8px 0;
+  background: var(--page-bg); border-bottom: 1px solid var(--line); overflow-x: auto;
+}
+.tab {
+  display: flex; align-items: center; gap: 4px; max-width: 200px; min-width: 90px; padding: 0 6px 0 12px;
+  border-radius: 8px 8px 0 0; color: var(--muted); background: transparent; cursor: default;
+}
+.tab:hover { background: var(--track); color: var(--text); }
+.tab.active { background: var(--surface); color: var(--text); font-weight: 500; }
+.tab-open {
+  flex: 1; min-width: 0; border: 0; background: transparent; padding: 7px 0; text-align: left;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: inherit; font-weight: inherit;
+}
+.tab-close {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px;
+  border: 0; border-radius: 4px; background: transparent; color: var(--muted); opacity: 0;
+}
+.tab:hover .tab-close, .tab.active .tab-close { opacity: 1; }
+.tab-close:hover { background: var(--track); color: var(--text); }
+.tab-add {
+  flex: none; align-self: center; display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; margin-left: 4px; border: 0; border-radius: 6px; background: transparent; color: var(--muted);
+}
+.tab-add:hover { background: var(--track); color: var(--text); }
+
+.segmented { display: flex; background: var(--track); border-radius: 8px; padding: 3px; }
+.segmented button {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 4px; border: 0;
+  background: transparent; border-radius: 6px; padding: 5px 10px; color: var(--muted);
+  transition: background 120ms ease, color 120ms ease, box-shadow 120ms ease;
+}
+.segmented button:hover:not(.on) { color: var(--text); }
+.segmented button.on { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15); }
+
+/* Tool rail */
+.tool-rail {
+  position: absolute; left: 14px; top: 50%; transform: translateY(-50%); z-index: 5;
+  width: 44px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+.tool-rail button, .tool-rail-file {
+  position: relative; width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--text); cursor: pointer;
+}
+.tool-rail button:hover, .tool-rail-file:hover { background: var(--track); }
+.tool-rail button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+.tool-rail button:disabled { color: var(--muted); opacity: 0.4; cursor: default; }
+.tool-rail button:disabled:hover { background: transparent; }
+.tool-rail-sep { width: 28px; height: 1px; background: var(--line); margin: 4px 0; }
+/* The Shelf button's "new stuff waiting" count — same small-circle treatment
+   as the canvas's pin/lock/group badges, just on a toolbar button instead of
+   an item. */
+.tool-rail-badge {
+  position: absolute; top: -4px; right: -4px; min-width: 15px; height: 15px; padding: 0 3px;
+  display: inline-flex; align-items: center; justify-content: center; border-radius: 8px;
+  background: var(--accent); color: #fff; font-size: 9px; font-weight: 700; line-height: 1;
+}
+
+/* Docked panel layout (Settings → Panels), Photoshop's other mode: the Tool
+   Rail and Inspector stop floating over the canvas and become flush,
+   square-cornered sidebars that claim real flex width instead — JSX order
+   is already rail/canvas/inspector, so this is a pure CSS override, no
+   layout restructuring. The canvas (`.canvas { flex: 1 }`) reclaims exactly
+   the width given back, same as it already does when the Inspector is
+   hidden entirely. */
+.workspace.docked .tool-rail {
+  position: relative; left: 0; top: 0; transform: none; flex: none;
+  height: 100%; border-radius: 0; box-shadow: none; border: 0; border-right: 1px solid var(--line);
+  justify-content: center; padding: 8px 0;
+}
+.workspace.docked .inspector {
+  position: relative; top: 0; right: 0; bottom: 0; flex: none;
+  height: 100%; border-radius: 0; box-shadow: none; border: 0; border-left: 1px solid var(--line);
+}
+
+/* Canvas */
+.workspace { flex: 1; display: flex; min-height: 0; position: relative; }
+.canvas { flex: 1; position: relative; overflow: hidden; background-color: var(--canvas); background-image: radial-gradient(var(--dot) 1px, transparent 1px); touch-action: none; }
+.canvas.no-grid { background-image: none; }
+.canvas.panning { cursor: grab; }
+.canvas.picking, .canvas.picking .item, .canvas.attach-picking, .canvas.attach-picking .item, .canvas.pen, .canvas.pen .item { cursor: crosshair; }
+.canvas.grayscale .world { filter: grayscale(1); }
+.world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.connections { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.connections line { stroke: var(--muted); stroke-width: 1.5px; }
+.connections line.preview, .connections path.preview { stroke: var(--accent); stroke-width: 2px; stroke-dasharray: 4 3; }
+.item { position: absolute; user-select: none; }
+.item.selected { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.item.locked { cursor: not-allowed; }
+.item-image img, .item-image { display: block; }
+.item-image img, img.item-image { width: 100%; height: 100%; object-fit: cover; border-radius: 3px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
+/* A cropped image is a wrapper div (clips to the item's box) around an
+   oversized, absolutely-positioned <img> — see lib/crop.ts. The wrapper
+   takes over the sizing/border-radius/shadow the plain <img> case above
+   gets directly, and the inner img's own copy of those (inherited from the
+   ".item-image img" rule, since it's still an <img> inside .item-image) is
+   reset so it doesn't double up or draw a shadow around the oversized,
+   mostly-offscreen image element itself. */
+.item-image-cropped { position: relative; overflow: hidden; width: 100%; height: 100%; border-radius: 3px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
+.item-image-cropped .item-image-img { border-radius: 0; box-shadow: none; }
+.section-box { position: relative; width: 100%; height: 100%; box-sizing: border-box; border: 1.5px dashed var(--line-strong); border-radius: 8px; background: transparent; }
+.item-section.selected .section-box { border-color: var(--accent); }
+.section-label {
+  position: absolute; top: -26px; left: -1px; max-width: 100%;
+  border: 0; background: transparent; padding: 2px 4px; border-radius: 4px;
+  font-size: 12px; font-weight: 600; color: var(--muted);
+}
+.section-label:focus { color: var(--text); background: var(--surface); box-shadow: 0 0 0 1px var(--line); outline: none; }
+.resize-handle { position: absolute; right: -8px; bottom: -8px; width: 14px; height: 14px; background: var(--surface); border: 2px solid var(--accent); border-radius: 3px; cursor: nwse-resize; }
+.marquee { position: absolute; border: 1px solid var(--accent); background: rgba(47, 111, 237, 0.1); pointer-events: none; }
+.snap-guide { position: absolute; background: var(--accent); pointer-events: none; z-index: 5; }
+.snap-guide.vertical { top: 0; bottom: 0; width: 1px; }
+.snap-guide.horizontal { left: 0; right: 0; height: 1px; }
+.pin-badge { position: absolute; top: -10px; right: -6px; font-size: 10px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 10px; padding: 1px 6px 1px 4px; display: inline-flex; align-items: center; gap: 2px; }
+.lock-badge { position: absolute; top: -10px; left: -6px; width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 50%; }
+/* Bottom-left: the only corner free of the pin badge (top-right), lock badge
+   (top-left) and resize handle (bottom-right) — shown on every member of a
+   real saved group, selected or not, so a group reads as a group on sight
+   instead of only when you check the Inspector's Group/Ungroup button. */
+.group-badge { position: absolute; bottom: -10px; left: -6px; width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 50%; color: var(--accent); }
+/* A note's own connector point — drag it onto another item to attach,
+   the direct alternative to arm-then-click. Mid-right edge: every corner
+   is already a badge or the resize handle. */
+.attach-handle { position: absolute; right: -8px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; background: var(--surface); border: 2px solid var(--accent); border-radius: 50%; color: var(--accent); cursor: crosshair; }
+.empty-hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 15px; pointer-events: none; padding: 24px; text-align: center; }
+
+/* Shelf — a floating tray of images grabbed outside the app (clipboard copy
+   or macOS screenshot; src-tauri/src/shelf.rs). Bottom-center, not a side
+   like the Tool Rail/Inspector: in docked panel layout those two become
+   full-height columns on the left/right, so bottom-center is the one spot
+   that stays clear in both panel layouts. */
+.shelf {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 5;
+  width: 420px; max-width: calc(100% - 28px);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.08);
+  padding: 12px; display: flex; flex-direction: column; gap: 10px;
+}
+.shelf-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.shelf-head-actions { display: flex; align-items: center; gap: 12px; }
+.shelf-head .link { flex: none; font-size: 12px; color: var(--muted); }
+.shelf-close { width: 24px; height: 24px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.shelf-close:hover { background: var(--track); color: var(--text); }
+.shelf-empty { margin: 0; font-size: 12px; line-height: 1.4; }
+.shelf-grid { list-style: none; margin: 0; padding: 0 0 2px; display: flex; gap: 8px; overflow-x: auto; }
+.shelf-grid li { position: relative; flex: none; }
+.shelf-item { width: 72px; height: 72px; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--track); cursor: pointer; }
+.shelf-item:hover { border-color: var(--accent); }
+.shelf-item img, .shelf-thumb-loading { width: 100%; height: 100%; object-fit: cover; display: block; }
+.shelf-dismiss {
+  position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: 50%; color: var(--muted);
+}
+.shelf-dismiss:hover { color: var(--text); }
+.shelf-send {
+  position: absolute; top: -6px; left: -6px; width: 18px; height: 18px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: 50%; color: var(--muted);
+}
+.shelf-send:hover { color: var(--accent-text); border-color: var(--accent); }
+.shelf-source {
+  display: block; margin-top: 4px; font-size: 10px; color: var(--muted); text-align: center;
+  max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* position: fixed (left/bottom set inline from the clicked button's own
+   measured rect) rather than absolute within the tile — .shelf-grid is
+   overflow-x: auto, which per spec forces its other axis to clip too, so an
+   absolutely-positioned menu anchored inside it was getting silently cut
+   off by that same scroll clip. Fixed positioning escapes it entirely. */
+.shelf-send-menu {
+  position: fixed; z-index: 10; min-width: 140px; max-width: 220px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18); padding: 4px; display: flex; flex-direction: column; gap: 1px;
+}
+.shelf-send-menu p.muted { margin: 4px 8px; font-size: 12px; }
+.shelf-send-menu button {
+  text-align: left; padding: 6px 8px; border: 0; background: none; border-radius: 5px; font-size: 12px;
+  color: var(--text); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.shelf-send-menu button:hover { background: var(--track); }
+
+.card { background: var(--surface); border: 1px solid var(--line-strong); border-radius: 10px; padding: 12px 14px; }
+.card-head { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 600; margin-bottom: 8px; }
+.card-head .muted { font-weight: 400; }
+.tag { font-weight: 400; background: var(--track); border-radius: 4px; padding: 1px 6px; text-transform: capitalize; }
+
+/* Item tags (Inspector) */
+.tags-field {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; min-height: 32px;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--surface);
+}
+.item-tag-chip {
+  display: inline-flex; align-items: center; gap: 4px; background: var(--accent-soft); color: var(--accent-text);
+  border-radius: 999px; padding: 2px 4px 2px 9px; font-size: 12px; font-weight: 500; white-space: nowrap;
+}
+.item-tag-chip button { display: flex; align-items: center; justify-content: center; border: 0; background: none; color: inherit; cursor: pointer; padding: 2px; border-radius: 50%; opacity: 0.75; }
+.item-tag-chip button:hover { opacity: 1; background: rgba(0, 0, 0, 0.08); }
+.item-tag-input { flex: 1; min-width: 70px; border: 0; outline: 0; background: transparent; font: inherit; font-size: 13px; color: var(--text); }
+.swatch-row { display: flex; height: 88px; border-radius: 6px; overflow: hidden; }
+.swatch { flex: 1; border: 0; position: relative; }
+.swatch:hover { filter: brightness(1.08); }
+.swatch .lock { position: absolute; top: 6px; right: 6px; }
+.swatch-labels { display: flex; font-size: 11px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.swatch-labels span { flex: 1; text-align: center; }
+.font-sample { line-height: 1.2; overflow-wrap: anywhere; }
+
+.note {
+  display: block; width: 100%; min-height: 96px; background: var(--note-bg); border: 1px solid var(--note-border);
+  border-radius: 6px; padding: 10px 12px; line-height: 1.45; white-space: pre-wrap;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  /* The item's own corner resize-handle drives note height now (see
+     Canvas.tsx's onResizePointerDown) — the browser's native resize corner
+     would fight it (two resize affordances on one box) and never wrote back
+     to item.h anyway, so it's off here. */
+  resize: none;
+  /* The static (non-editing) view is a plain div, not a form control, so it
+     needs this explicitly — .item's user-select: none would otherwise block
+     reading/copying a note's text without first double-clicking into edit. */
+  user-select: text; cursor: text;
+}
+/* On the canvas (not Dock/Float's pinned-note preview, see .note.static
+   below), a note's box is a real, user-resized boundary rather than
+   content-driven — fill it exactly and scroll instead of overflowing when
+   the text doesn't fit. */
+.item-note .note { height: 100%; box-sizing: border-box; overflow-y: auto; }
+.note.static { min-height: 0; box-shadow: none; }
+
+/* Wireframe items (task 27): a plain rectangle, a diagonal line/arrow, a
+   freehand pen stroke, and a bare text label — a lightweight sketch kit a
+   designer can rough out layout ideas with before switching to a real
+   design tool. All four reuse the existing item drag/resize/select/group
+   system as-is (see Canvas.tsx's HEIGHTED_TYPES/minSizeFor); only how they
+   render is new. */
+.shape-box { width: 100%; height: 100%; box-sizing: border-box; border-width: 2px; border-style: solid; border-radius: 4px; }
+.line-item, .drawing-item { display: block; overflow: visible; }
+.text-label, .text-label-input {
+  display: block; width: 100%; min-height: 28px; color: var(--text); font-weight: 600;
+  line-height: 1.3; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+
+/* Async-collaboration feedback (task 51, CommentItem) — a distinct color
+   from a note's sticky-yellow board content (styles.css's own --comment-bg/
+   --comment-border), with a small header row for its Resolved checkbox.
+   Mirrors .note's own "real resized box, scroll instead of overflow" shape
+   (see .item-note .note above). */
+.comment {
+  display: flex; flex-direction: column; width: 100%; height: 100%; box-sizing: border-box;
+  background: var(--comment-bg); border: 1px solid var(--comment-border); border-radius: 6px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); overflow: hidden;
+}
+.comment-head {
+  display: flex; align-items: center; gap: 6px; padding: 6px 10px; flex: 0 0 auto;
+  border-bottom: 1px solid var(--comment-border); color: var(--muted); font-size: 11px;
+}
+.comment-resolve { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; cursor: pointer; user-select: none; }
+.comment-body {
+  flex: 1; min-height: 0; width: 100%; box-sizing: border-box; border: 0; background: transparent;
+  padding: 8px 12px; line-height: 1.45; white-space: pre-wrap; overflow-y: auto; font: inherit; color: var(--text);
+  resize: none; user-select: text; cursor: text;
+}
+.comment.resolved { opacity: 0.6; }
+.comment.resolved .comment-body { text-decoration: line-through; text-decoration-color: var(--muted); }
+.comment-resolved-icon { display: inline-block; vertical-align: -1px; margin-right: 4px; color: var(--muted); }
+.text-label { cursor: text; user-select: text; }
+.text-label-input { border: 0; background: transparent; padding: 0; font-family: inherit; resize: none; }
+
+/* Inspector — a floating card inset from the edge, matching the tool rail's
+   look, rather than a flush full-height sidebar that claims layout width.
+   Top/right/bottom insets (not vertically centered like the tool rail,
+   which is short and fixed-height) since the Inspector's content varies a
+   lot — font/palette controls can run much taller than a no-selection
+   panel — and needs its own scroll area regardless of how tall that gets. */
+.inspector {
+  position: absolute; top: 14px; right: 14px; bottom: 14px; z-index: 5;
+  width: 300px; padding: 18px; overflow: auto; display: flex; flex-direction: column; gap: 14px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+.inspector .title { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field input, .field select, .title-input, .contrast select { height: 34px; border: 1px solid var(--line); border-radius: 6px; padding: 0 10px; background: var(--surface); min-width: 0; }
+.title-input { font-weight: 600; font-size: 14px; }
+
+.font-picker { position: relative; }
+.font-picker-list { position: absolute; left: 0; right: 0; top: 100%; margin-top: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; max-height: 300px; overflow: hidden; display: flex; flex-direction: column; z-index: 10; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); }
+.font-picker-source { margin: 6px; flex-shrink: 0; }
+/* flex:1 + min-height:0 is what lets this child actually scroll inside the
+   parent's fixed max-height — without min-height:0 a flex item won't shrink
+   below its content size, so a long list just got clipped by the parent's
+   overflow:hidden instead of scrolling (looked like "only a few fonts"). */
+.font-picker-list ul { flex: 1; min-height: 0; overflow: auto; padding: 4px 0; margin: 0; }
+.font-picker-group { padding: 6px 10px 4px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.font-picker-option { padding: 6px 10px; font-size: 16px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.font-picker-option.highlighted { background: var(--accent-soft); }
+.font-picker-empty { padding: 10px; font-size: 12px; color: var(--muted); white-space: normal; margin: 0; }
+
+/* ColorField (react-colorful) — a swatch button + popover replacing the
+   native <input type="color"> everywhere this app edits a color. `flex:
+   none` overrides any ancestor `.row > * { flex: 1 }` (e.g. the pen tool's
+   color+width row) so the swatch always stays its own small size instead of
+   stretching to match a sibling slider. */
+.color-field { position: relative; flex: none; }
+.color-swatch-btn { width: 30px; height: 30px; border: 1px solid var(--line); border-radius: 6px; padding: 0; cursor: pointer; }
+.color-popover {
+  position: absolute; top: 100%; left: 0; margin-top: 4px; z-index: 10; padding: 10px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15); display: flex; flex-direction: column; gap: 8px;
+}
+.color-popover .react-colorful { width: 180px; height: 140px; }
+.color-popover .react-colorful__saturation { border-radius: 6px; }
+.color-popover .react-colorful__hue { height: 14px; border-radius: 7px; margin-top: 8px; }
+.color-popover .react-colorful__hue-pointer, .color-popover .react-colorful__saturation-pointer { width: 16px; height: 16px; }
+.color-hex-input { height: 30px; border: 1px solid var(--line); border-radius: 6px; padding: 0 8px; background: var(--surface); color: var(--text); font-family: inherit; text-transform: uppercase; }
+.btn {
+  height: 34px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); padding: 0 12px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.btn:hover:not(:disabled) { border-color: var(--line-strong); }
+.btn.danger { color: #b3261e; }
+.btn.danger:hover:not(:disabled) { background: rgba(179, 38, 30, 0.08); border-color: #b3261e; }
+.btn.danger-filled { background: #b3261e; border-color: #b3261e; color: #fff; font-weight: 600; }
+.btn.danger-filled:hover:not(:disabled) { background: #9c2018; border-color: #9c2018; }
+.btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+.row { display: flex; gap: 8px; }
+.row > * { flex: 1; }
+.check { display: flex; align-items: center; gap: 8px; }
+.swatch-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.swatch-list li { display: flex; align-items: center; gap: 8px; }
+.link { flex: 1; display: inline-flex; align-items: center; gap: 6px; text-align: left; border: 0; background: none; padding: 4px 0; font-variant-numeric: tabular-nums; }
+.link:hover { color: var(--accent); }
+.lock-btn { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); padding: 3px 8px; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; }
+.lock-btn.on { background: var(--invert-bg); color: var(--invert-text); border-color: var(--invert-bg); }
+.contrast { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.contrast-preview { border-radius: 6px; padding: 10px; font-size: 18px; font-weight: 600; }
+
+.layers-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 4px; }
+.layer-row { position: relative; display: flex; align-items: center; gap: 6px; padding: 5px 6px; border-radius: 6px; cursor: default; touch-action: none; }
+.layer-row:hover { background: var(--bg); }
+.layer-row.selected { background: var(--accent-soft); color: var(--accent-text); }
+.layer-row.dragging { opacity: 0.4; }
+.layer-row.drop-before::before, .layer-row.drop-after::after {
+  content: ""; position: absolute; left: 4px; right: 4px; height: 2px; background: var(--accent); border-radius: 1px;
+}
+.layer-row.drop-before::before { top: -1px; }
+.layer-row.drop-after::after { bottom: -1px; }
+.layer-row.locked .layer-name { color: var(--muted); }
+.layer-row-indent { margin-left: 18px; }
+.layer-icon { flex-shrink: 0; color: var(--muted); }
+.layer-row.selected .layer-icon { color: var(--accent-text); }
+.layer-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.layer-name-input { flex: 1; min-width: 0; height: 24px; font-size: 13px; border: 1px solid var(--accent); border-radius: 4px; padding: 0 4px; background: var(--surface); color: var(--text); }
+.layer-rename, .layer-lock, .layer-delete { flex-shrink: 0; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 4px; background: transparent; color: var(--muted); }
+.layer-rename:hover, .layer-lock:hover, .layer-delete:hover { background: var(--line); color: var(--text); }
+.layer-lock.on { color: var(--accent); }
+.layer-delete:disabled { opacity: 0.35; }
+.shortcuts { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 8px 0 0; }
+.shortcuts dt { font-weight: 600; }
+.shortcuts dd { margin: 0; color: var(--muted); }
+
+/* Dock and Float */
+.dock { flex: 1; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 18px; }
+.dock.compact { padding: 10px; gap: 10px; }
+.dock.empty { color: var(--muted); align-items: center; justify-content: center; text-align: center; line-height: 1.5; }
+.dock section { display: flex; flex-direction: column; gap: 8px; }
+.dock .stack { gap: 8px; }
+.dock-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.dock-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; }
+.opacity-field { flex-direction: row; align-items: center; gap: 8px; flex-shrink: 0; }
+.opacity-field input[type="range"] { flex: 1; height: auto; border: 0; background: transparent; padding: 0; }
+.opacity-value { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; width: 32px; text-align: right; }
+.dock-swatches { display: flex; gap: 6px; }
+.dock-swatches button { flex: 1; height: 56px; border: 0; border-radius: 6px; font-size: 10px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px; }
+
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--invert-bg); color: var(--invert-text); padding: 8px 12px; border-radius: 6px; font-size: 12px; pointer-events: none; }
+
+/* Command palette */
+.command-palette-overlay {
+  position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35);
+  display: flex; align-items: flex-start; justify-content: center; padding-top: 14vh; z-index: 50;
+}
+.command-palette {
+  width: 480px; max-height: 60vh; display: flex; flex-direction: column;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25); overflow: hidden;
+}
+.command-palette-input { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--line); color: var(--muted); flex-shrink: 0; }
+.command-palette-input input { flex: 1; border: 0; background: transparent; color: var(--text); font-size: 14px; outline: none; }
+.command-palette-list { overflow: auto; padding: 6px; min-height: 0; }
+.command-palette-empty { padding: 16px; text-align: center; color: var(--muted); font-size: 13px; }
+.command-palette-item {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  border: 0; background: transparent; border-radius: 6px; padding: 8px 10px; text-align: left; color: var(--text); font-size: 13px;
+}
+.command-palette-item.active { background: var(--accent-soft); color: var(--accent-text); }
+.command-palette-item kbd { font-size: 11px; color: var(--muted); font-family: inherit; }
+.command-palette-item.active kbd { color: var(--accent-text); }
+
+/* Confirm dialog */
+.confirm-overlay {
+  position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35);
+  display: flex; align-items: center; justify-content: center; z-index: 60;
+}
+.confirm-dialog {
+  width: 340px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25); padding: 18px; display: flex; flex-direction: column; gap: 10px;
+}
+.confirm-title { margin: 0; font-size: 15px; font-weight: 600; }
+.confirm-message { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.4; }
+.confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+
+/* Crop editor */
+.crop-editor { width: auto; max-width: 92vw; }
+.crop-editor-title { display: flex; align-items: center; gap: 8px; }
+.crop-stage { position: relative; margin: 0 auto; max-width: 92vw; max-height: 60vh; overflow: hidden; background: #000; border-radius: 4px; }
+.crop-stage-img { display: block; width: 100%; height: 100%; user-select: none; }
+.crop-mask { position: absolute; background: rgba(0, 0, 0, 0.55); pointer-events: none; }
+.crop-rect { position: absolute; border: 1.5px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4); cursor: move; }
+.crop-handle {
+  position: absolute; width: 11px; height: 11px; background: #fff; border: 1.5px solid #1a1a1a; border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.crop-handle-nw { left: 0; top: 0; cursor: nwse-resize; }
+.crop-handle-se { left: 100%; top: 100%; cursor: nwse-resize; }
+.crop-handle-ne { left: 100%; top: 0; cursor: nesw-resize; }
+.crop-handle-sw { left: 0; top: 100%; cursor: nesw-resize; }
+
+.template-picker { width: 420px; }
+.template-list { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow-y: auto; }
+.template-option {
+  display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--bg); cursor: pointer; transition: border-color 120ms ease, background 120ms ease;
+}
+.template-option:hover, .template-option:focus-visible { border-color: var(--accent); background: var(--accent-soft); }
+.template-option-icon {
+  flex-shrink: 0; width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center;
+  justify-content: center; background: var(--accent-soft); color: var(--accent-text);
+}
+.template-option-icon.blank { background: var(--track); color: var(--muted); }
+.template-option-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.template-option-name { font-size: 13px; font-weight: 600; }
+.template-option-desc { font-size: 12px; color: var(--muted); line-height: 1.35; }
+
+/* Version history (task 52) */
+.version-history { width: 420px; }
+.version-error { margin: 0; font-size: 12px; color: #b3261e; }
+.version-list { display: flex; flex-direction: column; gap: 6px; max-height: 280px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.version-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--bg);
+}
+.version-row .row { flex: none; }
+.version-row .row > * { flex: none; }
+.version-row-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.version-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Home */
+.home { height: 100%; display: flex; flex-direction: column; background: var(--page-bg); }
+.home-topbar { height: 48px; flex-shrink: 0; display: flex; align-items: center; gap: 16px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.home-app-name { font-size: 14px; font-weight: 600; }
+.home-search { display: flex; align-items: center; gap: 8px; width: 320px; height: 32px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); padding: 0 10px; color: var(--muted); }
+.home-search input { border: 0; outline: 0; flex: 1; font: inherit; font-size: 13px; background: transparent; color: var(--text); }
+.home-icon-btn { width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: var(--text); transition: border-color 120ms ease; }
+.home-icon-btn:hover:not(:disabled) { border-color: var(--line-strong); }
+.home-icon-btn:disabled { opacity: 0.5; cursor: default; }
+
+.home-main { flex: 1; overflow: auto; padding: 40px 64px; display: flex; flex-direction: column; gap: 32px; }
+.home-title-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
+.home-title-row h1 { margin: 0; font-size: 28px; font-weight: 600; }
+.home-subtitle { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+.home-actions { display: flex; gap: 8px; }
+.btn.primary { background: var(--invert-bg); border-color: var(--invert-bg); color: var(--invert-text); font-weight: 600; height: 40px; padding: 0 18px; }
+.btn.primary:hover:not(:disabled) { opacity: 0.88; }
+.home-actions .file-btn { height: 40px; padding: 0 16px; }
+.home-import-error { margin: 8px 0 0; font-size: 13px; color: #b3261e; }
+.home-empty { margin-top: 24px; text-align: center; }
+
+.home-section-label { margin: 0 0 12px; font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+
+.settings-main { max-width: 1100px; margin: 0 auto; width: 100%; }
+.settings-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 16px; flex: 1; }
+
+/* Settings screen: a left nav of sections + a single-column detail pane on
+   the right, instead of every section as an equal-sized card in a grid — so
+   there's one obvious place to look for a given setting instead of scanning
+   a whole page of cards. */
+.settings-body { flex: 1; display: flex; min-height: 0; background: var(--page-bg); }
+.settings-nav { width: 208px; flex-shrink: 0; border-right: 1px solid var(--line); padding: 20px 12px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
+.settings-nav-item {
+  display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--muted); text-align: left; font-size: 13px;
+  transition: background 120ms ease, color 120ms ease;
+}
+.settings-nav-item:hover { background: var(--track); color: var(--text); }
+.settings-nav-item.on { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+.settings-content { flex: 1; overflow-y: auto; padding: 40px 48px; background: var(--surface); }
+.settings-content-inner { max-width: 760px; display: flex; flex-direction: column; gap: 4px; }
+.settings-section-title { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+.settings-page-sub { margin: 5px 0 22px; font-size: 13px; color: var(--muted); }
+
+/* One row per setting: a title+description on the left, its control on the
+   right (like macOS System Settings) — `.stacked` switches to a full-width
+   vertical layout instead, for a control too wide to share a line with its
+   description (the Theme tiles, Storage's path, the Shortcuts list). */
+.settings-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 28px; flex-wrap: wrap; padding: 20px 0; border-bottom: 1px solid var(--line); }
+.settings-row:last-child { border-bottom: 0; }
+.settings-row-head { flex: 1 1 260px; min-width: 200px; }
+.settings-row-head h2 { margin: 0 0 2px; font-size: 14px; font-weight: 600; }
+.settings-row-head p { margin: 0; font-size: 12px; color: var(--muted); max-width: 34em; }
+.settings-row-control { flex: 0 1 300px; max-width: 300px; min-width: 180px; display: flex; flex-direction: column; gap: 8px; }
+.settings-row.stacked { flex-direction: column; align-items: stretch; gap: 12px; }
+.settings-row.stacked .settings-row-head { flex: 0 0 auto; }
+.settings-row.stacked .settings-row-control { flex: 0 0 auto; max-width: none; }
+.settings-row.stacked .settings-row-control > .btn { align-self: flex-start; }
+.settings-row:not(.stacked) .settings-row-control { align-items: flex-end; }
+.settings-row:not(.stacked) .settings-row-control .field,
+.settings-row:not(.stacked) .settings-row-control .row,
+.settings-row:not(.stacked) .settings-row-control .segmented { width: 100%; }
+
+/* Theme picker: a small preview tile per option (own colors, not just a
+   label) with a check badge on the selected one, "System" showing both
+   halves at once since that's literally what it does. */
+.theme-grid { display: flex; gap: 14px; }
+.theme-option { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 120px; background: transparent; border: 0; padding: 0; }
+.theme-preview { width: 100%; height: 72px; border-radius: 8px; overflow: hidden; border: 2px solid var(--line); display: flex; transition: border-color 120ms ease; }
+.theme-option:hover .theme-preview { border-color: var(--line-strong); }
+.theme-option.on .theme-preview { border-color: var(--accent); }
+.theme-pane { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 5px; padding: 0 10px; }
+.theme-pane-light { background: #fdfdfd; }
+.theme-pane-dark { background: #222224; }
+.theme-pane-line { height: 5px; border-radius: 3px; }
+.theme-pane-light .theme-pane-line { background: #d5d5d5; }
+.theme-pane-dark .theme-pane-line { background: #55555a; }
+.theme-pane-line.short { width: 55%; }
+.theme-check { position: absolute; top: 56px; right: 8px; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; }
+.theme-option-label { font-size: 12px; color: var(--text); }
+
+/* About screen */
+.about-hero { max-width: 560px; display: flex; flex-direction: column; gap: 6px; }
+.about-hero h1 { margin: 0; font-size: 22px; font-weight: 600; }
+.about-hero .btn { align-self: flex-start; margin-top: 8px; }
+.credits-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.credits-list li + li { padding-top: 14px; border-top: 1px solid var(--line); }
+.credits-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.credits-name { font-weight: 600; font-size: 14px; }
+.credits-list p { margin: 4px 0 0; font-size: 13px; }
+.accent-row { flex-direction: row; align-items: center; gap: 14px; }
+.accent-presets { display: flex; gap: 8px; }
+.accent-swatch {
+  width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; padding: 0;
+  display: flex; align-items: center; justify-content: center; color: #fff;
+  transition: transform 120ms ease, border-color 120ms ease;
+}
+.accent-swatch:hover { transform: scale(1.12); }
+.accent-swatch.on { border-color: var(--text); }
+.settings-path { font-size: 12px; word-break: break-all; margin: 0; }
+
+.continue-card { display: flex; gap: 24px; align-items: center; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.continue-thumb { width: 360px; height: 200px; flex-shrink: 0; background: var(--canvas); border-radius: 8px; object-fit: cover; display: block; }
+.continue-info { display: flex; flex-direction: column; gap: 8px; }
+.continue-name { font-size: 20px; font-weight: 600; }
+.continue-meta { font-size: 14px; color: var(--muted); }
+
+.all-boards-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.segmented.small { background: var(--track); border-radius: 7px; padding: 2px; font-size: 12px; }
+.segmented.small button { padding: 4px 10px; }
+
+.home-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+.board-card { position: relative; }
+.board-card-open { display: flex; flex-direction: column; gap: 8px; align-items: stretch; text-align: left; background: transparent; border: 0; padding: 0; width: 100%; cursor: pointer; }
+.board-card-thumb { width: 100%; height: 150px; background: var(--canvas); border: 1px solid var(--line); border-radius: 8px; object-fit: cover; display: block; box-sizing: border-box; }
+.board-card:hover .board-card-thumb { border-color: var(--accent); }
+.board-card-name { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.board-card-meta { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Hidden until the card is hovered/focused, so the grid reads clean at a
+   glance — same "reveal on hover" treatment as the Layers panel's own
+   rename/lock/delete row buttons. :focus-within keeps this reachable by
+   keyboard, not just a mouse hover. */
+.board-card-actions { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; opacity: 0; transition: opacity 0.12s; }
+.board-card:hover .board-card-actions, .board-card:focus-within .board-card-actions { opacity: 1; }
+.board-card-action {
+  width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface); color: var(--muted);
+  cursor: pointer; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+}
+.board-card-action:hover { background: var(--track); color: var(--text); }
+.board-card-action.danger { color: #b3261e; }
+.board-card-action.danger:hover { background: #b3261e; color: #fff; border-color: #b3261e; }
+.new-board-tile { height: 150px; border: 1.5px dashed var(--line-strong); border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; color: var(--muted); background: transparent; }
+.new-board-tile:hover { border-color: var(--accent); color: var(--accent); }
+
+/* Onboarding (first-launch tour) */
+.onboarding { height: 100%; display: flex; align-items: center; justify-content: center; background: var(--page-bg); padding: 24px; }
+.onboarding-card {
+  width: 100%; max-width: 480px; background: var(--surface); border-radius: 16px; padding: 40px 36px 24px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.14); display: flex; flex-direction: column; gap: 24px; min-height: 420px;
+}
+.onboarding-step { flex: 1; display: flex; flex-direction: column; gap: 14px; }
+.onboarding-step h1 { margin: 0; font-size: 20px; font-weight: 600; }
+.onboarding-lede { margin: 0; color: var(--muted); line-height: 1.5; }
+.onboarding-note { margin: auto 0 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+.onboarding-welcome { align-items: center; text-align: center; justify-content: center; gap: 16px; }
+.onboarding-hero-icon { color: var(--accent); }
+.onboarding-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.onboarding-grid-item {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 8px;
+  border: 1px solid var(--line); border-radius: 10px; font-size: 12px; color: var(--text);
+}
+.onboarding-modes { display: flex; flex-direction: column; gap: 14px; }
+.onboarding-mode-row { display: flex; align-items: flex-start; gap: 12px; }
+.onboarding-mode-row svg { flex-shrink: 0; margin-top: 2px; color: var(--accent); }
+.onboarding-mode-row strong { display: block; font-size: 13px; }
+.onboarding-mode-row p { margin: 2px 0 0; font-size: 12px; color: var(--muted); line-height: 1.4; }
+.onboarding-setting, .onboarding-toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.onboarding-setting-head strong, .onboarding-toggle-row strong { display: block; font-size: 13px; }
+.onboarding-setting-head p, .onboarding-toggle-row p { margin: 2px 0 0; font-size: 12px; color: var(--muted); line-height: 1.4; }
+.onboarding-toggle-row { cursor: pointer; }
+.onboarding-toggle-row input { flex-shrink: 0; width: 34px; height: 20px; margin: 0; }
+.onboarding-footer { display: flex; flex-direction: column; gap: 14px; }
+.onboarding-dots { display: flex; justify-content: center; gap: 6px; }
+.onboarding-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--line-strong); }
+.onboarding-dot.on { background: var(--accent); }
+.onboarding-actions { display: flex; align-items: center; gap: 10px; }
+.onboarding-actions .link { flex: 1; font-size: 13px; color: var(--muted); }
+.onboarding-actions .link:hover { color: var(--text); }
+
+/* Styled as a "chip to drag," not an ordinary button — clicking it does
+   nothing (it's a javascript: link meant for a bookmarks bar), which looked
+   identical to the real, clickable "Copy code instead" button right next to
+   it and was easy to mistake for one. The dashed border + tinted fill read
+   as "pick this up," and the grip icon reinforces it further than the
+   cursor:grab affordance alone (invisible before the first hover, and never
+   shown at all on a touch/trackpad tap). */
+.btn.bookmarklet {
+  text-decoration: none; cursor: grab;
+  border-style: dashed; border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); font-weight: 600;
+}
+.btn.bookmarklet:active { cursor: grabbing; }
+.bookmarklet-grip { opacity: 0.6; }
+.bookmarklet-hint { margin-top: 8px; font-size: 12px; line-height: 1.5; }
+
+.suggestions-row { display: flex; flex-direction: column; gap: 6px; }
+.suggestion-swatch {
+  width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--line); padding: 0; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; color: #fff; opacity: 0.55;
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+.suggestion-swatch:hover { opacity: 1; transform: scale(1.08); }
+
+/* Reduce motion (accessibility setting, src/lib/settings.ts) */
+[data-reduce-motion="true"] * { transition: none !important; animation: none !important; }

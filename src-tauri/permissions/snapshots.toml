@@ -1,0 +1,19 @@
+[[permission]]
+identifier = "allow-save-snapshot"
+description = "Allows saving a named version snapshot of a board's current content."
+commands.allow = ["save_snapshot"]
+
+[[permission]]
+identifier = "allow-list-snapshots"
+description = "Allows listing a board's saved version snapshots."
+commands.allow = ["list_snapshots"]
+
+[[permission]]
+identifier = "allow-load-snapshot"
+description = "Allows reading one version snapshot's full content."
+commands.allow = ["load_snapshot"]
+
+[[permission]]
+identifier = "allow-delete-snapshot"
+description = "Allows permanently deleting a version snapshot."
+commands.allow = ["delete_snapshot"]
