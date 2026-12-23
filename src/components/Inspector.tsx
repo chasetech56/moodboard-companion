@@ -34,6 +34,7 @@ import type { Board, ColorFormat, FontItem, FontRole, Item, PaletteItem } from "
 import { contrastRatio, contrastVerdict, formatColor, notePalette, paletteAsCss } from "../lib/color";
 import { addTag, boardTags, removeTag } from "../lib/tags";
 import { suggestColors } from "../lib/paletteSuggest";
+import { keys } from "../lib/platform";
 import { closestWeight, findFontMeta, useFontCatalog, type FontFamilyMeta } from "../lib/fonts";
 import {
   exportBoardAsHtml,
@@ -145,7 +146,7 @@ export function Inspector({
         <div className="field">
           <span className="label">Export board</span>
           <div className="row">
-            <button className="btn" title="Export board as PNG (⌘E)" onClick={() => onExport(exportBoardAsPng(board, folder, exportScale), "board as PNG")}>
+            <button className="btn" title={keys("Export board as PNG (⌘E)")} onClick={() => onExport(exportBoardAsPng(board, folder, exportScale), "board as PNG")}>
               PNG
             </button>
             <button className="btn" onClick={() => onExport(exportBoardAsPdf(board, folder, exportScale), "board as PDF")}>PDF</button>
@@ -166,7 +167,7 @@ export function Inspector({
           </div>
         </div>
         {onSaveAs && (
-          <button className="btn" title="Save an independent copy of this board under a new name (⌘⇧S)" onClick={onSaveAs}>
+          <button className="btn" title={keys("Save an independent copy of this board under a new name (⌘⇧S)")} onClick={onSaveAs}>
             <Save size={14} />
             Save as…
           </button>

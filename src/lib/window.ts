@@ -1,10 +1,8 @@
 import type { WindowMode } from "../types";
+import { isMac } from "./platform";
 
 /** True inside the desktop app; false when running in a normal browser with `npm run dev`. */
 export const isDesktop = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-
-/** No Tauri OS-detection plugin is a dependency here, so a plain UA sniff is all this needs. */
-const isMac = typeof navigator !== "undefined" && navigator.userAgent.includes("Mac");
 
 const DOCK_WIDTH = 360;
 const FLOAT_SIZE = { width: 320, height: 440 };

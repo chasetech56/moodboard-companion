@@ -22,6 +22,7 @@ import { revealPath, runBackup } from "../lib/backup";
 import { chooseFolder } from "../lib/shelf";
 import { BOOKMARKLET_CODE, bookmarkletHref } from "../lib/bookmarklet";
 import { isDesktop } from "../lib/window";
+import { keys, REVEAL_LABEL, SCREENSHOT_HINT, THIS_COMPUTER } from "../lib/platform";
 import { ColorField } from "./ColorField";
 
 type Props = {
@@ -37,7 +38,7 @@ const SECTIONS: { id: SectionId; label: string; subtitle: string; icon: LucideIc
   { id: "appearance", label: "Appearance", subtitle: "How the app's own chrome looks — board colors are never affected.", icon: PaletteIcon },
   { id: "canvas", label: "Canvas & pen", subtitle: "Defaults for the canvas grid and the Pen tool.", icon: Grid3x3 },
   { id: "newBoard", label: "New board", subtitle: "What a brand-new board starts with.", icon: FilePlus2 },
-  { id: "export", label: "Export", subtitle: "Defaults for ⌘E and the command palette's Export command.", icon: Download },
+  { id: "export", label: "Export", subtitle: keys("Defaults for ⌘E and the command palette's Export command."), icon: Download },
   { id: "shelf", label: "Shelf", subtitle: "Background capture of images you copy or screenshot.", icon: Images, desktopOnly: true },
   { id: "storage", label: "Storage", subtitle: "Where your boards live on disk.", icon: FolderOpen, desktopOnly: true },
   { id: "shortcuts", label: "Shortcuts", subtitle: "Every keyboard shortcut in the app.", icon: Keyboard },
@@ -330,7 +331,7 @@ export function SettingsScreen({ settings, onUpdate, onBack, onAbout }: Props) {
                   </div>
                 </SettingsRow>
 
-                <SettingsRow title="Deleting items" description="⌘Z always undoes a delete — this is an extra check before it happens.">
+                <SettingsRow title="Deleting items" description={keys("⌘Z always undoes a delete — this is an extra check before it happens.")}>
                   <label className="check">
                     <input
                       type="checkbox"
@@ -421,7 +422,7 @@ export function SettingsScreen({ settings, onUpdate, onBack, onAbout }: Props) {
               <SettingsPage id="shelf">
                 <SettingsRow
                   title="Background capture"
-                  description="Collects images you copy (e.g. right-click → Copy Image on Pinterest) or screenshot (⌘⇧4, saved to the Desktop) while this app is open, so you can pick which ones to drop onto a board later — see the Shelf button in the tool rail (C). Each item there can go onto the board you have open, or be sent straight to any other board from its own menu, without switching tabs first."
+                  description={`Collects images you copy (e.g. right-click → Copy Image on Pinterest) or screenshot (${SCREENSHOT_HINT}) while this app is open, so you can pick which ones to drop onto a board later — see the Shelf button in the tool rail (C). Each item there can go onto the board you have open, or be sent straight to any other board from its own menu, without switching tabs first.`}
                   stacked
                 >
                   <label className="check">
@@ -436,7 +437,7 @@ export function SettingsScreen({ settings, onUpdate, onBack, onAbout }: Props) {
 
                 <SettingsRow
                   title="Capture from the web"
-                  description={`Drag this to your bookmarks bar. On any webpage, click it, then click an image to copy it — with "Watch for new images" on, it lands in the Shelf with the page it came from attached. Some sites block reading their images directly; when that happens, it copies the image's link instead, which you can still paste (⌘V) straight into a board.`}
+                  description={`Drag this to your bookmarks bar. On any webpage, click it, then click an image to copy it — with "Watch for new images" on, it lands in the Shelf with the page it came from attached. Some sites block reading their images directly; when that happens, it copies the image's link instead, which you can still paste (${keys("⌘V")}) straight into a board.`}
                   stacked
                 >
                   <div className="row">
@@ -507,7 +508,7 @@ export function SettingsScreen({ settings, onUpdate, onBack, onAbout }: Props) {
                   <p className="muted settings-path">{boardsDir ?? "Loading…"}</p>
                   <button className="btn" onClick={() => void revealBoardsDir()}>
                     <FolderOpen size={14} />
-                    Reveal in Finder
+                    {REVEAL_LABEL}
                   </button>
                 </SettingsRow>
 
@@ -518,7 +519,7 @@ export function SettingsScreen({ settings, onUpdate, onBack, onAbout }: Props) {
                       ? `Copies every board to "${settings.backupDir}" after each save — a safety copy, not a sync. Nothing is ever restored from it automatically.${
                           settings.lastBackupAt ? ` Last backup ${new Date(settings.lastBackupAt).toLocaleString()}.` : ""
                         }`
-                      : "Optional: keep a second copy of every board in a folder you choose (e.g. inside iCloud or Dropbox), so losing this Mac doesn't lose your boards."
+                      : `Optional: keep a second copy of every board in a folder you choose (e.g. inside iCloud or Dropbox), so losing ${THIS_COMPUTER} doesn't lose your boards.`
                   }
                   stacked
                 >
@@ -532,7 +533,7 @@ export function SettingsScreen({ settings, onUpdate, onBack, onAbout }: Props) {
                         </button>
                         <button className="btn" onClick={() => void revealPath(settings.backupDir!)}>
                           <FolderOpen size={14} />
-                          Reveal in Finder
+                          {REVEAL_LABEL}
                         </button>
                         <button
                           className="btn"
@@ -575,28 +576,28 @@ export function SettingsScreen({ settings, onUpdate, onBack, onAbout }: Props) {
                     <dt>N / P / F / S</dt><dd>Add note, palette, font, section</dd>
                     <dt>R / T / /</dt><dd>Add rectangle, text label, line</dd>
                     <dt>M</dt><dd>Add comment</dd>
-                    <dt>⌘V or drop</dt><dd>Add images</dd>
+                    <dt>{keys("⌘V or drop")}</dt><dd>Add images</dd>
                     <dt>Space + drag</dt><dd>Pan (any tool)</dd>
-                    <dt>⌘ + scroll</dt><dd>Zoom</dd>
-                    <dt>⇧1 / ⇧2</dt><dd>Zoom to fit board / zoom to selection</dd>
+                    <dt>{keys("⌘ + scroll")}</dt><dd>Zoom</dd>
+                    <dt>{keys("⇧1 / ⇧2")}</dt><dd>Zoom to fit board / zoom to selection</dd>
                     <dt>G</dt><dd>Grayscale</dd>
                     <dt>C</dt><dd>Show/hide the Shelf</dd>
-                    <dt>⌘1–4</dt><dd>Board, Split, Dock, Float</dd>
-                    <dt>⌃⌥M</dt><dd>Show/hide the Float window, from any app</dd>
-                    <dt>⌘0</dt><dd>All boards</dd>
-                    <dt>⌘⇧] / ⌘⇧[</dt><dd>Next / previous open tab</dd>
-                    <dt>⌘W</dt><dd>Close the current tab</dd>
-                    <dt>⌘Z / ⌘⇧Z</dt><dd>Undo / redo</dd>
-                    <dt>⌘E</dt><dd>Export board (format set above, under Export)</dd>
-                    <dt>⌘⇧S</dt><dd>Save board as a new copy</dd>
-                    <dt>⌘S</dt><dd>Save now (autosave already runs continuously; this just flushes it immediately)</dd>
-                    <dt>⌘\</dt><dd>Hide/show this panel</dd>
-                    <dt>⌘K</dt><dd>Command palette</dd>
-                    <dt>⌘⇧F</dt><dd>Find by tag</dd>
+                    <dt>{keys("⌘1–4")}</dt><dd>Board, Split, Dock, Float</dd>
+                    <dt>{keys("⌃⌥M")}</dt><dd>Show/hide the Float window, from any app</dd>
+                    <dt>{keys("⌘0")}</dt><dd>All boards</dd>
+                    <dt>{keys("⌘⇧] / ⌘⇧[")}</dt><dd>Next / previous open tab</dd>
+                    <dt>{keys("⌘W")}</dt><dd>Close the current tab</dd>
+                    <dt>{keys("⌘Z / ⌘⇧Z")}</dt><dd>Undo / redo</dd>
+                    <dt>{keys("⌘E")}</dt><dd>Export board (format set above, under Export)</dd>
+                    <dt>{keys("⌘⇧S")}</dt><dd>Save board as a new copy</dd>
+                    <dt>{keys("⌘S")}</dt><dd>Save now (autosave already runs continuously; this just flushes it immediately)</dd>
+                    <dt>{keys("⌘\\")}</dt><dd>Hide/show this panel</dd>
+                    <dt>{keys("⌘K")}</dt><dd>Command palette</dd>
+                    <dt>{keys("⌘⇧F")}</dt><dd>Find by tag</dd>
                     <dt>I</dt><dd>Eyedropper (with a palette selected)</dd>
                     <dt>A</dt><dd>Attach to item (with a note selected)</dd>
                     <dt>L</dt><dd>Lock/unlock selected</dd>
-                    <dt>⌘G / ⌘⇧G</dt><dd>Group / ungroup selected</dd>
+                    <dt>{keys("⌘G / ⌘⇧G")}</dt><dd>Group / ungroup selected</dd>
                     <dt>Drag empty canvas</dt><dd>Marquee-select</dd>
                     <dt>⌫</dt><dd>Delete selected</dd>
                   </dl>

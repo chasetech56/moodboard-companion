@@ -1,5 +1,6 @@
 import { ArrowLeft } from "lucide-react";
 import { APP_VERSION } from "../lib/version";
+import { keys } from "../lib/platform";
 
 type Credit = { name: string; license: string; note: string };
 
@@ -15,7 +16,7 @@ const CREDITS: Credit[] = [
   { name: "lucide-react", license: "ISC", note: "Every icon in the app — tool rail, Inspector, Home, Dock." },
   { name: "perfect-freehand", license: "MIT", note: "The pen tool's tapered, pressure-shaped stroke outline." },
   { name: "react-colorful", license: "MIT", note: "The color picker popovers (shape/line/pen colors, palette swatches, accent color)." },
-  { name: "fuse.js", license: "Apache-2.0", note: "Fuzzy matching in the command palette (⌘K)." },
+  { name: "fuse.js", license: "Apache-2.0", note: keys("Fuzzy matching in the command palette (⌘K).") },
   { name: "ttf-parser", license: "MIT / Apache-2.0", note: "Reads installed font files' real names, weights and italics (Rust)." },
   { name: "png", license: "MIT / Apache-2.0", note: "PNG decoding for the Windows/Linux PDF-export fallback (Rust)." },
 ];

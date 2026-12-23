@@ -223,7 +223,7 @@ pub fn list_google_fonts(app: AppHandle) -> Result<Vec<FontFamilyMeta>, String> 
         return Ok(cached);
     }
 
-    let output = std::process::Command::new("curl")
+    let output = crate::process::quiet_command("curl")
         .args(["-s", "--max-time", "8", "https://fonts.google.com/metadata/fonts"])
         .output();
     let Ok(output) = output else {

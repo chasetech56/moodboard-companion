@@ -7,8 +7,13 @@
 
 use base64::Engine;
 use std::fs;
+#[cfg(not(target_os = "windows"))]
 use std::path::PathBuf;
 
+#[cfg(target_os = "windows")]
+use crate::process::{ps_quote, run_powershell};
+
+#[cfg(target_os = "macos")]
 fn applescript_quote(s: &str) -> String {
     s.replace('\\', "\\\\").replace('"', "\\\"")
 }
@@ -57,9 +62,6 @@ fn choose_save_path_impl(title: &str, default_name: &str) -> Result<Option<Strin
 /// unlike AppleScript's -128).
 #[cfg(target_os = "windows")]
 fn choose_save_path_impl(title: &str, default_name: &str) -> Result<Option<String>, String> {
-    fn ps_quote(s: &str) -> String {
-        s.replace('\'', "''")
-    }
     let script = format!(
         "Add-Type -AssemblyName System.Windows.Forms | Out-Null; \
          $f = New-Object System.Windows.Forms.SaveFileDialog; \
@@ -71,14 +73,7 @@ fn choose_save_path_impl(title: &str, default_name: &str) -> Result<Option<Strin
         title = ps_quote(title),
         name = ps_quote(default_name),
     );
-    let output = std::process::Command::new("powershell")
-        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
-        .output()
-        .map_err(|e| e.to_string())?;
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
-    }
-    let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    let path = run_powershell(&script)?;
     Ok(if path.is_empty() { None } else { Some(path) })
 }
 
@@ -168,9 +163,6 @@ fn choose_folder_impl(title: &str) -> Result<Option<String>, String> {
 
 #[cfg(target_os = "windows")]
 fn choose_folder_impl(title: &str) -> Result<Option<String>, String> {
-    fn ps_quote(s: &str) -> String {
-        s.replace('\'', "''")
-    }
     let script = format!(
         "Add-Type -AssemblyName System.Windows.Forms | Out-Null; \
          $f = New-Object System.Windows.Forms.FolderBrowserDialog; \
@@ -178,14 +170,7 @@ fn choose_folder_impl(title: &str) -> Result<Option<String>, String> {
          if ($f.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {{ Write-Output $f.SelectedPath }}",
         title = ps_quote(title),
     );
-    let output = std::process::Command::new("powershell")
-        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
-        .output()
-        .map_err(|e| e.to_string())?;
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
-    }
-    let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    let path = run_powershell(&script)?;
     Ok(if path.is_empty() { None } else { Some(path) })
 }
 
@@ -234,9 +219,6 @@ fn choose_open_file_impl(title: &str, extension: &str) -> Result<Option<String>,
 
 #[cfg(target_os = "windows")]
 fn choose_open_file_impl(title: &str, extension: &str) -> Result<Option<String>, String> {
-    fn ps_quote(s: &str) -> String {
-        s.replace('\'', "''")
-    }
     let script = format!(
         "Add-Type -AssemblyName System.Windows.Forms | Out-Null; \
          $f = New-Object System.Windows.Forms.OpenFileDialog; \
@@ -246,14 +228,7 @@ fn choose_open_file_impl(title: &str, extension: &str) -> Result<Option<String>,
         title = ps_quote(title),
         ext = ps_quote(extension),
     );
-    let output = std::process::Command::new("powershell")
-        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
-        .output()
-        .map_err(|e| e.to_string())?;
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
-    }
-    let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    let path = run_powershell(&script)?;
     Ok(if path.is_empty() { None } else { Some(path) })
 }
 

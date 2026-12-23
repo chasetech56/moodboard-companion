@@ -185,21 +185,7 @@ fn extract_zip(zip_path: &str, dest_dir: &Path) -> Result<(), String> {
 /// what's already there" choice as `export.rs`'s own Windows dialog
 /// fallbacks.
 #[cfg(target_os = "windows")]
-fn ps_quote(s: &str) -> String {
-    s.replace('\'', "''")
-}
-
-#[cfg(target_os = "windows")]
-fn run_powershell(script: &str) -> Result<(), String> {
-    let output = std::process::Command::new("powershell")
-        .args(["-NoProfile", "-NonInteractive", "-Command", script])
-        .output()
-        .map_err(|e| e.to_string())?;
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
-    }
-    Ok(())
-}
+use crate::process::{ps_quote, run_powershell};
 
 #[cfg(target_os = "windows")]
 fn zip_dir(source_dir: &Path, dest_zip: &Path) -> Result<(), String> {
@@ -208,7 +194,7 @@ fn zip_dir(source_dir: &Path, dest_zip: &Path) -> Result<(), String> {
         src = ps_quote(source_dir.to_str().ok_or("invalid source path")?),
         dest = ps_quote(dest_zip.to_str().ok_or("invalid destination path")?),
     );
-    run_powershell(&script)
+    run_powershell(&script).map(|_| ())
 }
 
 #[cfg(target_os = "windows")]
@@ -218,6 +204,6 @@ fn extract_zip(zip_path: &str, dest_dir: &Path) -> Result<(), String> {
         zip = ps_quote(zip_path),
         dest = ps_quote(dest_dir.to_str().ok_or("invalid destination path")?),
     );
-    run_powershell(&script)
+    run_powershell(&script).map(|_| ())
 }
 

@@ -69,8 +69,11 @@ Shelf, backup, exports) don't work there; it's for frontend UI work on
 the single board it keeps in browser storage.
 
 Windows is a build target (see `CLAUDE.md` tasks 17/44 for what's
-cross-platform so far and what's still macOS-only); there's no CI/release
-pipeline yet.
+cross-platform so far and what's still macOS-only). The **Windows build**
+GitHub Actions workflow makes an unsigned installer: run it from the Actions
+tab, or push a `v*` tag, then download it from the run's artifacts. Windows
+SmartScreen warns on first launch because it isn't signed. The app hasn't
+been tested on a real Windows PC yet.
 
 ## Commands
 

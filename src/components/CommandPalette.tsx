@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Fuse from "fuse.js";
 import { Search } from "lucide-react";
+import { keys } from "../lib/platform";
 
 export type Command = {
   id: string;
@@ -89,7 +90,7 @@ export function CommandPalette({ commands, onClose }: { commands: Command[]; onC
               onClick={() => run(cmd)}
             >
               <span>{cmd.label}</span>
-              {cmd.hint && <kbd>{cmd.hint}</kbd>}
+              {cmd.hint && <kbd>{keys(cmd.hint)}</kbd>}
             </button>
           ))}
         </div>

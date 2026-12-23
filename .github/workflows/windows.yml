@@ -1,0 +1,35 @@
+# Builds an unsigned Windows installer. Run it by hand from the Actions tab,
+# or by pushing a version tag (v0.1.0). The installer is attached to the run
+# as an artifact; nothing is published as a release.
+name: Windows build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: rustup toolchain install stable --profile minimal --target x86_64-pc-windows-msvc
+      - run: rustup default stable
+      - run: npm ci
+      - run: npm run test
+      # Runs the type check and frontend build too (tauri.conf.json's
+      # beforeBuildCommand).
+      - run: npm run app:build -- --target x86_64-pc-windows-msvc --bundles nsis
+      - uses: actions/upload-artifact@v7
+        with:
+          name: moodboard-companion-windows
+          path: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+          if-no-files-found: error

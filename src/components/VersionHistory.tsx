@@ -3,6 +3,7 @@ import { History, Trash2 } from "lucide-react";
 import type { Action } from "../store";
 import { deleteSnapshot, listSnapshots, loadSnapshot, saveSnapshot, type SnapshotSummary } from "../lib/snapshots";
 import { newId } from "../lib/id";
+import { keys } from "../lib/platform";
 import { PromptDialog } from "./PromptDialog";
 import { ConfirmDialog } from "./ConfirmDialog";
 
@@ -155,7 +156,7 @@ export function VersionHistory({ folder, flushSave, dispatch, onClose }: Props) 
       {restoreTarget && (
         <ConfirmDialog
           title="Restore this version?"
-          message={`Replaces the board's current content with "${restoreTarget.name}" (from ${relativeTime(restoreTarget.at)}). You can undo this with ⌘Z right after.`}
+          message={`Replaces the board's current content with "${restoreTarget.name}" (from ${relativeTime(restoreTarget.at)}). ${keys("You can undo this with ⌘Z right after.")}`}
           confirmLabel="Restore"
           onConfirm={confirmRestore}
           onCancel={() => setRestoreTarget(null)}

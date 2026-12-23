@@ -3,6 +3,7 @@ import { Copy, FolderInput, Plus, Search, Settings, Trash2, Upload } from "lucid
 import { useBoardList } from "../store";
 import { loadThumbnail, type BoardSummary } from "../lib/storage";
 import { BOARD_TEMPLATES } from "../lib/templates";
+import { keys, THIS_COMPUTER } from "../lib/platform";
 import { CommandPalette, type Command } from "./CommandPalette";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { TemplatePicker } from "./TemplatePicker";
@@ -221,7 +222,7 @@ export function Home({ onOpen, onSettings, defaultSampleText, onBoardDeleted }: 
         <div className="home-title-row">
           <div>
             <h1>Boards</h1>
-            <p className="home-subtitle">Saved on this Mac in ~/Moodboards</p>
+            <p className="home-subtitle">Saved on {THIS_COMPUTER} in ~/Moodboards</p>
           </div>
           <div className="home-actions">
             <label className="btn file-btn">
@@ -243,9 +244,9 @@ export function Home({ onOpen, onSettings, defaultSampleText, onBoardDeleted }: 
               <FolderInput size={14} />
               Import package…
             </button>
-            <button className="btn primary" onClick={() => void handleCreate()} title="New board (⌘N)">
+            <button className="btn primary" onClick={() => void handleCreate()} title={keys("New board (⌘N)")}>
               <Plus size={14} />
-              New board&nbsp;&nbsp;⌘N
+              New board&nbsp;&nbsp;{keys("⌘N")}
             </button>
           </div>
         </div>

@@ -14,6 +14,7 @@ import {
   StickyNote,
 } from "lucide-react";
 import type { Settings, Theme } from "../lib/settings";
+import { keys, THIS_COMPUTER } from "../lib/platform";
 
 const THEME_OPTIONS: { id: Theme; label: string }[] = [
   { id: "light", label: "Light" },
@@ -132,7 +133,7 @@ function HowStep() {
   return (
     <div className="onboarding-step">
       <h1>Four ways to keep it on screen</h1>
-      <p className="onboarding-lede">Board is the full workspace. Switch anytime with ⌘1–4 — or ⌃⌥M to show/hide Float from any app.</p>
+      <p className="onboarding-lede">Board is the full workspace. Switch anytime with {keys("⌘1–4")} — or {keys("⌃⌥M")} to show/hide Float from any app.</p>
       <div className="onboarding-modes">
         {MODES.map(({ icon: Icon, name, blurb }) => (
           <div key={name} className="onboarding-mode-row">
@@ -186,7 +187,7 @@ function SettingsStep({ settings, onUpdate }: { settings: Settings; onUpdate: (p
 
       <p className="onboarding-note">
         <FolderLock size={14} aria-hidden="true" style={{ verticalAlign: "-2px", marginRight: 6 }} />
-        Everything is saved to <code>~/Moodboards</code> on this Mac — no account, no sign-in, nothing uploaded anywhere.
+        Everything is saved to <code>~/Moodboards</code> on {THIS_COMPUTER} — no account, no sign-in, nothing uploaded anywhere.
       </p>
     </div>
   );

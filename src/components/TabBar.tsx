@@ -1,4 +1,5 @@
 import { Plus, X } from "lucide-react";
+import { keys } from "../lib/platform";
 
 export type OpenTab = { folder: string; name: string };
 
@@ -30,7 +31,7 @@ export function TabBar({ tabs, activeFolder, onSelect, onClose, onHome }: Props)
             <button
               className="tab-close"
               aria-label={`Close "${t.name}"`}
-              title="Close tab (⌘W)"
+              title={keys("Close tab (⌘W)")}
               onClick={(e) => {
                 e.stopPropagation();
                 onClose(t.folder);
@@ -41,7 +42,7 @@ export function TabBar({ tabs, activeFolder, onSelect, onClose, onHome }: Props)
           </div>
         );
       })}
-      <button className="tab-add" aria-label="All boards" title="All boards (⌘0)" onClick={onHome}>
+      <button className="tab-add" aria-label="All boards" title={keys("All boards (⌘0)")} onClick={onHome}>
         <Plus size={14} />
       </button>
     </div>

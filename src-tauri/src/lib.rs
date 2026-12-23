@@ -3,6 +3,7 @@ mod export;
 mod fonts;
 mod package;
 mod plugin_server;
+mod process;
 mod shelf;
 mod snapshots;
 mod storage;

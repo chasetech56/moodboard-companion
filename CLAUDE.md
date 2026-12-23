@@ -5573,6 +5573,21 @@ A short copy of the key points is in `docs/PRD.md`.
       split-verification approach. `npm run typecheck`, `npm run test`
       (127 passing), `npm run build`, and `cargo build
       --no-default-features` are all clean.
+60. ~~**Windows build workflow, and Windows polish**~~ — code done; **not yet
+    run on a real Windows PC**.
+    - `.github/workflows/windows.yml`: unsigned NSIS installer as a run
+      artifact, on manual dispatch or a `v*` tag. Doesn't publish a release.
+    - `src-tauri/src/process.rs`: `quiet_command` (no console window flash on
+      Windows) plus the one shared `run_powershell`/`ps_quote`, which also
+      forces UTF-8 output so a chosen path with accented characters survives.
+      Launch any console tool that can run on Windows through these.
+    - `src/lib/platform.ts`: write shortcuts in Mac symbols and wrap them in
+      `keys("⌘⇧Z")` ("Ctrl+Shift+Z" off a Mac); command-palette `hint`s are
+      converted centrally. `REVEAL_LABEL`, `THIS_COMPUTER` and
+      `SCREENSHOT_HINT` cover the other Mac-only wording.
+    - **Check on a real PC**: the in-window menu bar (especially in Float),
+      Float transparency, docking position, and every native dialog.
+    - **Not attempted**: code signing; watching Windows' Screenshots folder.
 
 ## Post-launch fixes (after Phase 1)
 

@@ -16,6 +16,7 @@ import { TabBar, type OpenTab } from "./components/TabBar";
 import { PromptDialog } from "./components/PromptDialog";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { applyWindowMode, isDesktop, setAlwaysOnTop } from "./lib/window";
+import { keys } from "./lib/platform";
 import { copyText, imageSize, readFileAsDataUrl } from "./lib/clipboard";
 import { createComment, createDrawing, createFont, createImage, createLine, createNote, createPalette, createSection, createShape, createText } from "./lib/factory";
 import { extractPalette, reextract } from "./lib/palette";
@@ -1157,7 +1158,7 @@ function BoardScreen({
       {deleteConfirmIds && (
         <ConfirmDialog
           title="Delete selection"
-          message={`Delete ${deleteConfirmIds.length} item${deleteConfirmIds.length > 1 ? "s" : ""}? You can undo this with ⌘Z.`}
+          message={`Delete ${deleteConfirmIds.length} item${deleteConfirmIds.length > 1 ? "s" : ""}? ${keys("You can undo this with ⌘Z.")}`}
           confirmLabel="Delete"
           danger
           onConfirm={() => {

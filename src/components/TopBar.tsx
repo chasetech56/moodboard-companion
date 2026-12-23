@@ -1,6 +1,7 @@
 import { Home, Settings } from "lucide-react";
 import type { SaveStatus } from "../store";
 import type { WindowMode } from "../types";
+import { keys } from "../lib/platform";
 
 const MODES: { id: WindowMode; label: string; key: string }[] = [
   { id: "board", label: "Board", key: "⌘1" },
@@ -45,7 +46,7 @@ export function TopBar({
     <header className={`topbar${compact ? " compact" : ""}`} data-tauri-drag-region>
       {onHome && mode === "board" && (
         <>
-          <button className="breadcrumb-link" onClick={onHome} title="All boards (⌘0)">
+          <button className="breadcrumb-link" onClick={onHome} title={keys("All boards (⌘0)")}>
             Boards
           </button>
           <span className="breadcrumb-sep">/</span>
@@ -66,7 +67,7 @@ export function TopBar({
 
       <div className="segmented" role="group" aria-label="Window mode">
         {MODES.map((m) => (
-          <button key={m.id} className={m.id === mode ? "on" : ""} onClick={() => setMode(m.id)} title={`${m.label} (${m.key})`}>
+          <button key={m.id} className={m.id === mode ? "on" : ""} onClick={() => setMode(m.id)} title={`${m.label} (${keys(m.key)})`}>
             {compact ? m.label[0] : m.label}
           </button>
         ))}
@@ -76,7 +77,7 @@ export function TopBar({
           className={`panel-toggle${showInspector ? "" : " on"}`}
           aria-pressed={!showInspector}
           onClick={() => setShowInspector(!showInspector)}
-          title={`${showInspector ? "Hide" : "Show"} panel (⌘\\)`}
+          title={`${showInspector ? "Hide" : "Show"} panel (${keys("⌘\\")})`}
         >
           Panel
         </button>
@@ -89,7 +90,7 @@ export function TopBar({
           which mode you're in" reasoning task 36 already applied to the
           Settings button right next to it. */}
       {onHome && (
-        <button className="home-icon-btn" onClick={onHome} title="All boards (⌘0)" aria-label="All boards">
+        <button className="home-icon-btn" onClick={onHome} title={keys("All boards (⌘0)")} aria-label="All boards">
           <Home size={14} aria-hidden="true" />
         </button>
       )}
