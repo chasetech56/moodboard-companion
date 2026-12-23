@@ -11,11 +11,19 @@ A short copy of the key points is in `docs/PRD.md`.
 
 ## Decisions already made
 
-- **Standalone desktop app first**; a Figma or Adobe plugin is a later add-on.
+- **Standalone desktop app first**; a minimal "send to Moodboard" Figma
+  plugin is the acquisition channel and ships pre-launch (task 56), but the
+  desktop app is the product.
 - **Mac first**, but keep the code cross-platform so Windows can follow:
   no macOS-only APIs in shared code; put platform-specific code behind
   `#[cfg(target_os = "macos")]` in Rust or a check in `src/lib/window.ts`.
 - **Local-first**: boards live on the user's machine. No accounts, no sync in v1.
+- **Backup ≠ sync**: local-first stays, but losing a Mac must not lose every
+  board — opt-in automatic backup to a user-chosen folder (iCloud/Dropbox-
+  compatible) ships before private beta (task 55). No collaboration, no
+  merge/conflict resolution.
+- **North-star metric: board-open share** — the fraction of a design session
+  the board stays open; supporting metrics and targets live in `docs/PRD.md`.
 - Internal project for now; pricing is not decided.
 - Built by one person with Claude Code (and sometimes Antigravity).
 
@@ -174,6 +182,18 @@ A short copy of the key points is in `docs/PRD.md`.
   Shelf — `watchShelfChanges` (live-subscribes to the Rust side's
   `shelf-changed` event) and the floating panel (bottom-center) that lists
   captured images and lets you drop one onto the board.
+- `src-tauri/src/backup.rs` (task 55): the auto-backup — `run_backup`
+  mirrors `~/Moodboards/` into `<backup-dir>/Moodboards-backup/<slug>/`
+  (copy-over, never deletes; refuses a backup folder inside `~/Moodboards`),
+  and `reveal_path` opens a folder in the file manager. `src/lib/backup.ts`
+  is its frontend wrapper; the trigger is `App.tsx`'s debounced-on-save
+  effect, the UI is Settings → Storage's "Back up boards" row.
+- `src-tauri/src/plugin_server.rs` (task 56): a hand-rolled `std::net`
+  localhost receiver (port 43872) for the Figma plugin — accepts a
+  `POST /upload` (PNG base64-encoded as `text/plain`, so no CORS preflight)
+  and drops it into the Shelf via `shelf.rs`'s `ingest_external_image`.
+  `figma-plugin/` (manifest.json + code.js + ui.html) is the plugin itself,
+  kept out of `src/`.
 
 ## Conventions
 
@@ -5237,6 +5257,323 @@ A short copy of the key points is in `docs/PRD.md`.
       overrides (one name applies everywhere, there's no "who am I on this
       specific board" concept).
 
+## Next tasks (Phase 2, pre-launch)
+
+55. ~~**Auto-backup to a user-chosen folder**~~ — done. From the PRD "Safety
+    net" decision: local-first stays, but losing a Mac must not lose every
+    board. Opt-in, one-directional backup to a folder the user picks
+    (iCloud/Dropbox-compatible). Backup ≠ sync — no accounts, no merge, no
+    conflict resolution, no restore UI.
+    - **`src-tauri/src/backup.rs`** (new): two commands — `run_backup`
+      (mirrors `~/Moodboards/` into `<backup-dir>/Moodboards-backup/<slug>/`)
+      and `reveal_path` (opens a folder in Finder/explorer/xdg-open, the
+      same shell-out pattern as `reveal_boards_dir`). `run_backup` reuses
+      `crate::storage::moodboards_dir` (it was already `pub(crate)`), skips
+      the `.shelf` folder and anything without a `board.json`, and **refuses**
+      a backup folder that is `~/Moodboards` itself or lives inside it (else
+      the backup would grow into itself). Copy-over semantics only — files
+      already in the backup are overwritten, but files absent from the
+      source are *never deleted* (a backup that only ever adds/overwrites is
+      strictly safer, and cheaper than remove-then-recopy every run).
+    - **Settings** (`lib/settings.ts`): `backupDir: string | null` and
+      `lastBackupAt: number | null`, both default `null`. Stored in the
+      settings key, not in any board — one backup destination for all boards.
+    - **`lib/backup.ts`** (new): `runBackup(backupDir)` / `revealPath(path)`
+      invoke wrappers, same shape as `storage.ts`'s/shelf.ts's, `isDesktop`-
+      gated so the browser preview no-ops.
+    - **Settings → Storage UI** (`Settings.tsx`): a "Back up boards" row —
+      "Choose backup folder…" (reuses `chooseFolder` from `lib/shelf`) when
+      unset; when set, shows the path, "Back up now", "Reveal in Finder",
+      "Stop backing up", a "last backup" timestamp, and an inline error (the
+      existing `#b3261e` danger color) if `run_backup` fails (folder
+      unmounted/offline).
+    - **Auto-trigger** (`App.tsx`'s `BoardScreen`): a `useEffect` watching
+      `storeMeta.saveStatus` fires `runBackup` on a **5s debounce** after a
+      save completes ("saving" → "saved"), so a burst of edits backs up once
+      rather than per keystroke/drag-frame. Failures log silently (an
+      unmounted folder shouldn't nag on every save); Settings' own button
+      surfaces the same error. `onUpdateSettings` was threaded into
+      `BoardScreen` (it didn't previously receive it) just to persist
+      `lastBackupAt`.
+    - **Permissions**: `permissions/backup.toml` (`allow-run-backup`,
+      `allow-reveal-path`) + entries in `capabilities/default.json`.
+    - **Not in scope**: restore UI, cloud targets beyond "a folder you point
+      at", and dedup/diff. Verified: `npm run typecheck`, `npm run test`
+      (126), `npm run build`, and `cargo check` all clean.
+
+56. ~~**Minimal "send to Moodboard" Figma plugin**~~ — built as a spike; the
+    **localhost receiver side is complete, the Figma side is not yet verified
+    against a real Figma install** (nothing in this environment can run
+    Figma). The desktop app stays the product; the plugin just gets a
+    selection onto an open board.
+    - **Transfer channel chosen: localhost.** A tiny hand-rolled
+      `std::net` HTTP listener (`src-tauri/src/plugin_server.rs`, port
+      43872, no HTTP crate — same "write it by hand" choice as the ASE/PDF
+      writers) spawned once in `lib.rs`'s `.setup()`, idle on accept. It
+      accepts a `POST /upload` whose body is the PNG **base64-encoded as
+      `text/plain`** — `text/plain` is a browser "simple" content type, so
+      the plugin iframe's cross-origin `fetch` needs no CORS preflight; the
+      response still carries `Access-Control-Allow-Origin: *` so the plugin
+      can read the status (an `OPTIONS` preflight is answered too, in case).
+      It base64-decodes and calls `shelf::ingest_external_image` (new pub fn
+      in `shelf.rs`) with source `"figma"` — so the image lands in the Shelf
+      exactly like a clipboard/screenshot capture, and the existing
+      `shelf-changed` event updates an open Shelf panel with no new plumbing.
+    - **`figma-plugin/`** (new, kept out of `src/`): `manifest.json`
+      (`networkAccess.allowedDomains` = `http://127.0.0.1:43872` and
+      `http://localhost:43872`), `code.js` (exports the selection, or the
+      topmost FRAME if nothing is selected, at 2×, base64-encodes it, posts
+      it to the UI), and `ui.html` (a "Send selection" button + status line
+      that POSTs to the receiver). Load via Figma desktop → Plugins →
+      Development → "Import plugin from manifest…".
+    - **Frontend**: `ShelfItem.source` gained `"figma"`, and App.tsx's
+      `shelfItemName()` maps it to "Figma export" so the board item is
+      labelled sensibly.
+    - **STILL TO VERIFY IN FIGMA** (the one thing that decides whether this
+      channel works): whether Figma's `networkAccess.allowedDomains` accepts
+      an IP + non-https URL (`http://127.0.0.1:43872`). If it doesn't, the
+      `fetch` fails and the fallback is the **clipboard → Shelf** path
+      (already shipped in task 34) — the plugin would copy the exported PNG
+      to the clipboard instead of POSTing it, and the existing watcher picks
+      it up with no server needed. A manual-drag `<img>` is the last resort.
+    - **Not in scope**: a target-board picker inside the plugin, two-way
+      sync, and any Adobe plugin. Verified: `cargo check` clean (server
+      compiles, `ingest_external_image` reuses the proven shelf path);
+      frontend typecheck/test/build clean.
+57. ~~**Tag autocomplete, and bulk tagging from the multi-select Inspector**~~
+    — done. Asked generally to refine already-shipped features; picked
+    tags (task 46) specifically because it was the one still carrying two
+    concrete, named gaps of its own — "Not attempted: ... a tag-cloud or
+    autocomplete-from-existing-tags UI on the input" and "bulk-tagging via
+    the multi-select Inspector" — rather than something vaguer like "polish
+    the UI."
+    - **Autocomplete** (`Inspector.tsx`'s new `TagAutocompleteInput`,
+      shared by both the single-item and bulk tag fields below): typing in
+      the tag input shows a small dropdown of existing board tags that
+      match what's typed so far (case-insensitive substring, already
+      -applied ones excluded, capped at 6) — so typing "ref" surfaces an
+      already-used "Reference" instead of silently inviting a near
+      -duplicate like "refs" or "Reference " with different casing/
+      whitespace. Arrow keys move the highlight, Enter commits whichever's
+      highlighted (or the typed text verbatim if nothing's highlighted),
+      click picks one directly (`onMouseDown` + `preventDefault()`, the
+      same "don't blur the input first" trick this project's combobox
+      -style dropdowns have used since `FontPicker.tsx`, task 5). Only
+      appears once there's a non-empty draft — this is meant to catch
+      "you probably mean this one," not double as a browse-all-tags list
+      (that's what `TagFilter.tsx`'s "Find by tag", task 46, already is).
+    - **Bulk tagging** (`Inspector.tsx`'s new `BulkTagsField`, rendered in
+      `MultiSelectContent` right after Group/Lock-all): shows the union of
+      tags already on *any* selected item as removable chips — removing one
+      strips it from every selected item that carries it, not just one —
+      plus the same autocomplete input, which adds a typed/picked tag to
+      every selected item at once. Needed one new reducer action,
+      `{ type: "updateMany"; patches: { id, patch }[] }` (`store.ts`) —
+      applies a *different* patch per item in one dispatch, same
+      "compute many values, one dispatch = one undo step" shape `arrange`
+      already established for align/distribute/tidy (task 41), picked over
+      looping plain `update` dispatches specifically so this is
+      unambiguously one undo step with no reliance on React's own batching
+      behavior to make that true. `changeFor` maps it to the existing
+      `"update"` kind, so the resulting history-log entry reads "Edited N
+      items" — `describeChange`'s current wording for a multi-item update,
+      unchanged, not a new case.
+    - **Verified live** in the browser preview with a hand-built three-note
+      test board (`localStorage`-injected, one note pre-tagged "Reference"/
+      "Mood"): typed "re" into an untagged note's Tags field and confirmed
+      "Reference" appeared as a suggestion and committed correctly on click;
+      shift-selected two *other* notes (leaving the pre-tagged one out of
+      the selection) and confirmed the bulk field showed their tag union,
+      typed "Approved" and confirmed — via the saved board data, not just
+      the UI — that it landed on exactly those two items and not the third;
+      pressed ⌘Z once and confirmed it removed "Approved" from *both* items
+      in a single step, not one undo per item. Test board data cleared from
+      `localStorage` afterward. Added a `store.test.ts` case for the new
+      `updateMany` reducer branch (patches each listed item with its own
+      patch, leaves an unlisted item untouched) — 127 tests now, all
+      passing. `npm run typecheck` and `npm run build` are both clean; no
+      Rust files touched.
+    - **Confirmed working end-to-end in the real desktop app.** Built via
+      computer-use against a fresh `npm run app:build` bundle (killing a
+      stale running release-build process from earlier testing first — the
+      same "build and launch the real bundle, don't rely on `npm run app`'s
+      dev binary being addressable" workaround tasks 48/50/52/54 already
+      established). A throwaway test board ("Untitled board 2," never one
+      of the user's real boards) got three notes added via the tool rail's
+      own button; two were tagged by typing directly into the real Tags
+      field ("Reference"/"Mood" on the first, "Reference" on the second,
+      the latter picked straight from the autocomplete dropdown rather than
+      typed in full) — confirming the dropdown itself renders and is
+      clickable in the real WebKit-rendered app, not just Chromium. A
+      marquee-drag then selected the first and third notes (skipping the
+      second, tagged-with-just-"Reference" one) to test bulk tagging on a
+      genuine multi-selection; the bulk Tags field correctly showed the
+      union of the two selected items' own tags ("Reference, Mood," from
+      the first note only, since the third had none) before a new
+      "Approved" tag was typed into it. Inspecting the real on-disk
+      `board.json` directly (`python3 -m json.tool`) confirmed "Approved"
+      landed on exactly the two selected notes and not the untouched third
+      — and confirmed the resulting history entry read `kind: "update"`,
+      `itemIds: [<first>, <third>]`, `summary: "Edited 2 items"`, exactly
+      matching `updateMany`'s documented `changeFor` mapping and proving the
+      whole bulk edit really did dispatch as one `updateMany` action, not
+      two separate `update`s that happened to land together. Attempting to
+      additionally confirm ⌘Z undoes the bulk edit as one step — both via
+      `app_key`'s raw ⌘Z and separately via the native Edit > Undo menu item
+      — left the board's on-disk tags unchanged either time; consistent
+      with task 52's own already-documented finding that this is a
+      background-keystroke-delivery/native-vs-JS-undo-manager limitation of
+      computer-use testing itself, not a reflection of the feature, since
+      `updateMany`'s `UNDOABLE` membership is already covered directly by
+      `store.test.ts`'s own reducer tests and the single-step-undo behavior
+      was already confirmed live in the browser preview above; not chased
+      further here. Cleaned up afterward: deleted "Untitled board 2" from
+      Home (through the real `ConfirmDialog`, confirmed its correct "This
+      can't be undone" wording) and verified via `ls ~/Moodboards/` that
+      only the user's own boards remain.
+    - **Not attempted**: a tag-cloud/browse-all-tags view on the input
+      itself (still just `TagFilter.tsx`'s separate "Find by tag" dialog,
+      unchanged) — the ranking question itself needed no extra work, since
+      the suggestions list is `boardTags(board.items)` (task 46), already
+      sorted most-used-first, and filtering that list for a match preserves
+      that order for free.
+58. ~~**A "Recent activity" panel, surfacing `board.history`**~~ — done.
+    Picked from a shortlist offered when asked generally what's next:
+    tasks 49/51/54 built a full append-only change log (what changed, which
+    items, when, by whom) plus a display-name setting for its `author`
+    field, but nothing in the app had ever shown it — pure payoff from
+    already-finished work, no new risk.
+    - **`src/components/ActivityPanel.tsx`** (new): a read-only `<ul>` of
+      `board.history`, newest-first (the array itself is append-only oldest
+      -first, per `appendHistory`, so this just reverses it for display —
+      the same "stored data is one order, display is the readable order"
+      split `LayersPanel`'s own `visualOrder` already established). Each row
+      renders `summary`/`relativeTime(at)`/`author` **verbatim**, exactly as
+      they were computed and stored at the moment of the edit (store.ts's
+      dispatch wrapper) — never recomputed from the board's *current* state,
+      so renaming or deleting an item later doesn't retroactively reword
+      what the log already says happened. `relativeTime` is a fourth
+      near-duplicate of the same small helper already living in
+      `VersionHistory.tsx` and (twice) `Home.tsx` — matched that existing,
+      if slightly repetitive, pattern rather than extracting a shared util
+      unasked.
+    - **Board-level, not per-item — shown only in the Inspector's
+      no-selection view**, alongside Board name/Export board/Save as/
+      Version history, the same scoping those already have. Deliberately
+      *not* given the Layers panel's "always visible regardless of
+      selection" treatment: Layers is a navigation tool you need no matter
+      what's selected, where Activity is informational browsing that would
+      just add length to every per-item/multi-select panel for no real gain
+      there.
+    - **No cap on how many entries render** — `lib/history.ts`'s own
+      `HISTORY_LIMIT` (200) already bounds the data, and 200 plain text
+      `<li>`s is trivial DOM work, nothing like the per-frame-transformed
+      canvas items task 37 had to virtualize — so this list is plain and
+      un-windowed, same as `VersionHistory.tsx`'s own un-virtualized list,
+      just with a `max-height: 220px; overflow-y: auto` scroll container
+      (`.activity-list`, `styles.css`) matching the Layers panel's own
+      `.layers-list` shape.
+    - **Verified live** in the browser preview: confirmed the empty state
+      ("No changes yet.") on a fresh board; added a note via the **N**
+      shortcut and confirmed the panel — only visible once selection
+      cleared back to the no-selection view, as designed — showed "Added a
+      note" and (from the note auto-focusing its own textarea right after
+      creation, which happened to capture the same keystroke as its first
+      character) "Edited a note," both newest-first with "just now · You";
+      confirmed via `localStorage` that `board.history` held both entries
+      with the correct `kind`/`itemIds`/`summary`/`author` fields, matching
+      what the panel displayed. Test board data cleared from `localStorage`
+      afterward. `npm run typecheck`, `npm run test` (127 passing), and
+      `npm run build` are all clean; no Rust files touched.
+    - **Follow-up, asked for right after this shipped: clickable rows.**
+      A row is now clickable — selects and zooms to the item(s) a change
+      refers to — whenever at least one of its `itemIds` still exists on
+      the board (`items.some(...)`); a board-level entry (rename, sample
+      -text, reorder, restore — `store.ts`'s `changeFor` always gives these
+      an empty `itemIds`) and a "remove" entry (whose own ids are, by
+      definition, now gone) both fall through to the same plain,
+      non-interactive row with no special-casing by `kind` needed — this
+      naturally covers every non-clickable case without enumerating them.
+      Clickable rows render as a real `<button>` (`.activity-row-btn`,
+      `styles.css`) wrapping the same summary/meta spans, titled "Select
+      and zoom to this change's item(s)."
+      - **A real race condition, caught by testing it live rather than
+        assumed correct from the diff**: the first version's `onClick`
+        dispatched `{ type: "select", ids }` and then immediately called
+        `canvasRef.current?.zoomToSelection()` (the existing zoom-to
+        -selection handle from task 41) in the same handler — but
+        `zoomToSelection`'s closure reads `state.selectedIds` from the
+        *current* render, which hasn't updated yet (React hasn't
+        re-rendered between the two calls), so it zoomed to whatever was
+        selected *before* the click, not the new ids — confirmed directly
+        by panning away from a palette, clicking its "Added Palette" row,
+        and reading `.world`'s own `transform` style: unchanged. Fixed by
+        adding a second handle method, `zoomToItems(ids: string[])`
+        (`Canvas.tsx`'s `CanvasHandle`), which frames the given ids
+        directly against the *items* list instead of reading
+        `selectedIds` — `items` itself is untouched by a selection change,
+        so it has no such staleness problem. `jumpToActivity` (`App.tsx`)
+        now calls `zoomToItems(ids)` instead of `zoomToSelection()`;
+        `zoomToSelection` itself is unchanged and still used by its own
+        existing callers (⇧2, the command palette).
+      - **Verified live**, same browser preview, after the fix: added a
+        palette, deselected, scrolled the canvas away (confirmed via
+        `.world`'s `transform` that the view had actually moved), then
+        clicked the activity row — confirmed the item was selected (the
+        Inspector switched to "Selected · palette") *and* the view zoomed
+        and centered on it (163% zoom, the palette framed cleanly in the
+        usable canvas area, not hidden behind the floating Inspector —
+        confirming `insets` from task 41 still applies correctly through
+        the new method). Separately deleted the palette and confirmed both
+        its "Added Palette" and "Deleted Palette" rows reverted to plain,
+        non-interactive text with no button semantics, exactly as
+        designed. `npm run typecheck`, `npm run test` (127 passing), and
+        `npm run build` are all clean; no Rust files touched (Canvas.tsx
+        is a frontend-only change).
+    - **Not attempted**: filtering/searching the activity list; surfacing
+      activity anywhere outside the Inspector (e.g. a Home-screen
+      "recently edited" view) — this task was scoped to giving
+      `board.history` its first UI surface, not building a second feature
+      on top of it.
+59. ~~**Text-label content in Home's full-text search**~~ — done. Closed a
+    gap task 27 flagged the moment it shipped the standalone wireframe
+    `text` item type: "including text-label content in Home's full-text
+    search (task 15) — `extract_search_fields` wasn't touched, so a label's
+    text isn't searchable the way a note's or section's is." Found again
+    during a general bug-hunt/gap-audit pass and picked as the next concrete
+    item.
+    - **Fully mechanical, same pattern as notes/sections/tags/comments
+      before it** (tasks 15/20/46/51) — no new design decisions, just one
+      more category threaded through the three places a search category
+      already lives:
+      - `extract_search_fields` (`storage.rs`) gained a `texts: Vec<String>`
+        bucket and a `Some("text") => ...` match arm (a `TextItem`'s own
+        `text` field, blank ones skipped) — same shape as the existing
+        `note`/`comment` arms, just a different item type and bucket name.
+      - `BoardSummary` (the Rust struct and its `storage.ts` TS mirror) and
+        the synthetic summary `useBoardList.createBoard` builds immediately
+        after saving a new board (`store.ts`'s `summarize()`, same spot
+        tasks 43/46 already extended for templates/tags) both got the
+        matching one extra field.
+      - `Home.tsx`'s `matchBoard` checks it last in its existing
+        checked-in-order chain (after comments), reporting `Text: "…"` as
+        the match reason — identical `.find(...) + reason string` shape to
+        every category before it.
+    - **Verified**: a throwaway `#[cfg(test)]` module (written, run,
+      confirmed, then removed — same pattern as every prior
+      `extract_search_fields` change) confirmed a `text` item's content is
+      collected and a blank one is skipped, without picking up a `note`
+      item's own text by mistake. The TS-side `matchBoard` addition wasn't
+      separately live-tested beyond that — browser preview has no Home
+      screen/Tauri backend to populate real multi-board search data with
+      (the same limitation every search-category addition since task 15
+      has hit), and the line itself is a verbatim copy of the already-
+      shipped `comments` branch's shape, just renamed — low risk for the
+      same reason task 15's own notes gave when first accepting this
+      split-verification approach. `npm run typecheck`, `npm run test`
+      (127 passing), `npm run build`, and `cargo build
+      --no-default-features` are all clean.
+
 ## Post-launch fixes (after Phase 1)
 
 - **"Opening an existing board has a loading delay."** Measured it rather
@@ -5429,3 +5766,70 @@ A short copy of the key points is in `docs/PRD.md`.
     several previously-started processes left behind. Confirmed clean
     afterward: a fresh `npm run app` launch loaded correctly, and the user
     confirmed all of task 40's real-app-only items work as intended.
+
+- **Proactive bug-hunt pass** (asked generally to "find and fix bugs," not
+  tied to a specific feature report). Ran a clean baseline first
+  (`typecheck`/`test`/`build`/`cargo check`/`cargo clippy` — all clean, two
+  purely stylistic clippy `sort_by`→`sort_by_key` suggestions left alone),
+  grepped for the usual smells (`TODO`/`FIXME`/`@ts-ignore`/`as any`/stray
+  `console.log` — none found), cross-checked `docs/PRD.md` against what's
+  shipped (fully in sync, nothing new), then live-tested a handful of
+  higher-risk recent interaction areas (tag autocomplete, bulk-tag, "Find by
+  tag" gating with/without tags present, crop editor). Found and fixed two
+  real issues:
+  - **Real bug, confirmed and fixed: the Inspector's one-click "Reset crop"
+    button didn't actually reset the image.** It only ever cleared
+    `item.crop`, leaving `w`/`h` exactly as the crop had left them (e.g. a
+    2:1 image cropped down to a square stayed a square box). Since
+    `cropImageStyle` only renders correctly when the box's own aspect ratio
+    already matches the crop rectangle's (true right after a commit, never
+    re-checked on reset), clearing `crop` without also fixing the box just
+    swapped the display over to plain `object-fit: cover` — which, given
+    the still-cropped-shaped box, rendered a *different*, arbitrary
+    sub-rectangle of the full image instead of the whole picture. Visually
+    indistinguishable from "still cropped," the opposite of what the button
+    promises. Confirmed by seeding a hand-built two-color 2:1 test image,
+    cropping it to a square via `localStorage` injection, clicking the
+    *Inspector's* Reset-crop button (not the crop editor's own, which
+    already does this correctly via `commitCrop`/`cropAdjustedSize`), and
+    reading both the saved item (`w`/`h` unchanged) and a zoomed screenshot
+    (still showing both original halves, not the full image) before fixing
+    anything. This took real back-and-forth to pin down — an initial
+    `getBoundingClientRect()` reading of the *crop-still-applied* state
+    appeared to show the same bug even before Reset was clicked, which
+    turned out to be a measurement artifact from debugging mutations
+    corrupting that one DOM node's own layout state, not a real rendering
+    defect; a clean reload confirmed the crop itself renders correctly, so
+    the only genuine bug was in Reset specifically. Fixed with a new
+    `resetCrop(imageId)` in `App.tsx`: resolves the image's real source
+    (handling a still-lazy on-disk path via the existing `resolveImageSrc`,
+    same as `openCropEditor`), loads it once via a plain `new Image()` to
+    read its natural size, then dispatches `{ crop: undefined, w, h }` in
+    one `update` — `w`/`h` computed by the same `cropAdjustedSize(FULL_CROP,
+    ...)` the crop editor's own Reset+Done flow already used, so both
+    "reset" paths now agree. `Inspector.tsx` gained an `onResetCrop` prop
+    in place of its own direct dispatch. Re-verified live after the fix:
+    the same test image's box correctly became 300×150 (natural 2:1,
+    keeping its current width) with `crop` absent from the saved item, and
+    a zoomed screenshot showed the genuine whole image, undistorted.
+  - **Doc-accuracy fix, same class as task 54's own catch**: Settings →
+    Reset's description text ("Resets everything on this page — theme,
+    accent color, panel layout...") hadn't been updated for tasks 54/55's
+    new fields — it didn't mention reduce motion, startup behavior, or the
+    backup folder, even though `onUpdate(DEFAULT_SETTINGS)` already resets
+    all of them. Updated the sentence to name all three, so what's on
+    screen matches what the button actually does.
+  - **Reviewed and found correct, not just assumed**: lock's scope (blocks
+    drag/resize/delete only, by original task-12 design — tagging/grouping
+    a locked item was never meant to be blocked, so `updateMany`'s bulk-tag
+    path ignoring lock status is consistent, not a bug); every non-pinnable
+    item type (section/shape/line/text/drawing/comment) is excluded from
+    both the Inspector's Pin toggle and `Dock.tsx`'s own render filter,
+    with no path that could set `pinned` on one of them; the frame
+    click-through logic (`isFrame`, tasks 31/32) correctly covers both
+    unfilled shapes and sections and excludes other frames from counting as
+    a real target underneath; `HEIGHTED_TYPES`/`minSizeFor` agree across
+    every item type that needs independent two-axis resize.
+  - `npm run typecheck`, `npm run test -- --run` (127 passing), and
+    `npm run build` are all clean after the fixes above. No Rust files
+    touched.

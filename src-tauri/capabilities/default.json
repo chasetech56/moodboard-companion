@@ -44,6 +44,8 @@
     "allow-remove-shelf-item",
     "allow-clear-shelf",
     "allow-set-shelf-max-items",
-    "allow-set-shelf-watch-folder"
+    "allow-set-shelf-watch-folder",
+    "allow-run-backup",
+    "allow-reveal-path"
   ]
 }

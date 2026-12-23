@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "allow-run-backup"
+description = "Allows copying every board to the user's chosen backup folder."
+commands.allow = ["run_backup"]
+
+[[permission]]
+identifier = "allow-reveal-path"
+description = "Allows opening the backup folder in the file manager."
+commands.allow = ["reveal_path"]

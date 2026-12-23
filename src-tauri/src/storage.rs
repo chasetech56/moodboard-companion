@@ -53,6 +53,7 @@ pub struct BoardSummary {
     sections: Vec<String>,
     tags: Vec<String>,
     comments: Vec<String>,
+    texts: Vec<String>,
 }
 
 pub(crate) fn moodboards_dir(app: &AppHandle) -> Result<PathBuf, String> {
@@ -249,7 +250,7 @@ pub fn load_image(app: AppHandle, folder: String, filename: String) -> Result<Op
 /// search box. A standalone function (rather than inline in `list_boards`)
 /// so it can be unit-tested against a hand-built `items` array without
 /// needing a real `AppHandle`/board.json on disk.
-type SearchFields = (Vec<String>, Vec<String>, Vec<String>, Vec<String>, Vec<String>, Vec<String>, Vec<String>);
+type SearchFields = (Vec<String>, Vec<String>, Vec<String>, Vec<String>, Vec<String>, Vec<String>, Vec<String>, Vec<String>);
 
 fn extract_search_fields(items: Option<&Vec<serde_json::Value>>) -> SearchFields {
     let mut notes = Vec::new();
@@ -259,6 +260,7 @@ fn extract_search_fields(items: Option<&Vec<serde_json::Value>>) -> SearchFields
     let mut sections = Vec::new();
     let mut tags = Vec::new();
     let mut comments = Vec::new();
+    let mut texts = Vec::new();
     if let Some(items) = items {
         for it in items {
             // `tags` lives on every item type (ItemBase, not a per-type
@@ -310,11 +312,18 @@ fn extract_search_fields(items: Option<&Vec<serde_json::Value>>) -> SearchFields
                         }
                     }
                 }
+                Some("text") => {
+                    if let Some(t) = it.get("text").and_then(|v| v.as_str()) {
+                        if !t.trim().is_empty() {
+                            texts.push(t.to_string());
+                        }
+                    }
+                }
                 _ => {}
             }
         }
     }
-    (notes, colors, fonts, images, sections, tags, comments)
+    (notes, colors, fonts, images, sections, tags, comments, texts)
 }
 
 /// Parses one board folder's board.json into a `BoardSummary` (counts,
@@ -351,7 +360,7 @@ pub(crate) fn summarize_board_folder(path: &Path) -> Option<BoardSummary> {
     // pulling a few more strings out costs nothing extra. Not deduped/
     // trimmed beyond what's below: these are short lists (one board's own
     // notes/colors/fonts/image names), not a search index.
-    let (notes, colors, fonts, images, sections, tags, comments) = extract_search_fields(items);
+    let (notes, colors, fonts, images, sections, tags, comments, texts) = extract_search_fields(items);
 
     let last_mode = value
         .get("lastMode")
@@ -385,6 +394,7 @@ pub(crate) fn summarize_board_folder(path: &Path) -> Option<BoardSummary> {
         sections,
         tags,
         comments,
+        texts,
     })
 }
 

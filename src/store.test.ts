@@ -25,6 +25,20 @@ describe("reducer: add / update / remove", () => {
     expect((s1.board.items[1] as NoteItem).text).toBe("other");
   });
 
+  it("updateMany patches each listed item with its own patch, in one dispatch", () => {
+    const s0 = stateWith([note("a", { text: "old-a" }), note("b", { text: "old-b" }), note("c", { text: "untouched" })]);
+    const s1 = reducer(s0, {
+      type: "updateMany",
+      patches: [
+        { id: "a", patch: { text: "new-a" } },
+        { id: "b", patch: { text: "new-b" } },
+      ],
+    });
+    expect((s1.board.items[0] as NoteItem).text).toBe("new-a");
+    expect((s1.board.items[1] as NoteItem).text).toBe("new-b");
+    expect((s1.board.items[2] as NoteItem).text).toBe("untouched");
+  });
+
   it("remove drops the given ids and clears their selection", () => {
     const s0 = stateWith([note("a"), note("b")], ["a", "b"]);
     const s1 = reducer(s0, { type: "remove", ids: ["a"] });

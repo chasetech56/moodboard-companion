@@ -38,6 +38,12 @@ export type State = { board: Board; selectedIds: string[] };
 export type Action =
   | { type: "add"; item: Item; select?: boolean }
   | { type: "update"; id: string; patch: Partial<Item> }
+  /** Same as "update", for several items in one undo step — bulk-tagging
+   *  from the multi-select Inspector (Inspector.tsx's BulkTagsField), the
+   *  one caller today. Each item gets its own patch (not one shared patch),
+   *  since e.g. adding a tag means appending to each item's own existing
+   *  array, not writing the same value everywhere. */
+  | { type: "updateMany"; patches: { id: string; patch: Partial<Item> }[] }
   | { type: "move"; ids: string[]; dx: number; dy: number }
   /** Sets x/y for several items in one undo step — align/distribute/tidy
    *  (lib/align.ts), driven from the Inspector's multi-select panel. */
@@ -81,6 +87,7 @@ export type Action =
 const UNDOABLE: ReadonlySet<Action["type"]> = new Set([
   "add",
   "update",
+  "updateMany",
   "move",
   "arrange",
   "remove",
@@ -109,6 +116,8 @@ function changeFor(action: Action): { kind: string; itemIds: string[] } | null {
       return { kind: "add", itemIds: [action.item.id] };
     case "update":
       return { kind: "update", itemIds: [action.id] };
+    case "updateMany":
+      return { kind: "update", itemIds: action.patches.map((p) => p.id) };
     case "move":
       return { kind: "move", itemIds: action.ids };
     case "arrange":
@@ -167,6 +176,19 @@ export function reducer(state: State, action: Action): State {
           items: board.items.map((it) => (it.id === action.id ? ({ ...it, ...action.patch } as Item) : it)),
         },
       };
+    case "updateMany": {
+      const patchById = new Map(action.patches.map((p) => [p.id, p.patch]));
+      return {
+        ...state,
+        board: {
+          ...board,
+          items: board.items.map((it) => {
+            const patch = patchById.get(it.id);
+            return patch ? ({ ...it, ...patch } as Item) : it;
+          }),
+        },
+      };
+    }
     case "move":
       return {
         ...state,
@@ -528,6 +550,7 @@ function summarize(items: Item[]) {
     sections: items.filter((it): it is Item & { type: "section" } => it.type === "section").map((it) => it.name),
     tags: items.flatMap((it) => it.tags ?? []),
     comments: items.filter((it): it is Item & { type: "comment" } => it.type === "comment" && it.text.trim() !== "").map((it) => it.text),
+    texts: items.filter((it): it is Item & { type: "text" } => it.type === "text" && it.text.trim() !== "").map((it) => it.text),
   };
 }
 

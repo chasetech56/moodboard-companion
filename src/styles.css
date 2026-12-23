@@ -331,6 +331,14 @@ button { cursor: pointer; }
 .item-tag-chip button { display: flex; align-items: center; justify-content: center; border: 0; background: none; color: inherit; cursor: pointer; padding: 2px; border-radius: 50%; opacity: 0.75; }
 .item-tag-chip button:hover { opacity: 1; background: rgba(0, 0, 0, 0.08); }
 .item-tag-input { flex: 1; min-width: 70px; border: 0; outline: 0; background: transparent; font: inherit; font-size: 13px; color: var(--text); }
+.tag-autocomplete { position: relative; flex: 1; min-width: 70px; }
+.tag-autocomplete .item-tag-input { width: 100%; min-width: 0; }
+.tag-suggest-list {
+  position: absolute; left: -9px; right: -9px; top: 100%; margin: 4px 0 0; padding: 4px 0; list-style: none;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); z-index: 10;
+}
+.tag-suggest-list li { padding: 5px 10px; font-size: 12px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tag-suggest-list li.highlighted { background: var(--accent-soft); color: var(--accent-text); }
 .swatch-row { display: flex; height: 88px; border-radius: 6px; overflow: hidden; }
 .swatch { flex: 1; border: 0; position: relative; }
 .swatch:hover { filter: brightness(1.08); }
@@ -485,6 +493,17 @@ button { cursor: pointer; }
 .layer-row.selected .layer-icon { color: var(--accent-text); }
 .layer-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .layer-name-input { flex: 1; min-width: 0; height: 24px; font-size: 13px; border: 1px solid var(--accent); border-radius: 4px; padding: 0 4px; background: var(--surface); color: var(--text); }
+
+.activity-list { list-style: none; margin: 0; padding: 4px; display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; }
+.activity-row { display: flex; flex-direction: column; gap: 1px; padding: 4px 6px; }
+.activity-row-btn {
+  display: flex; flex-direction: column; gap: 1px; width: 100%; text-align: left;
+  background: none; border: none; border-radius: 6px; padding: 4px 6px; margin: -4px -6px;
+  font: inherit; color: inherit; cursor: pointer;
+}
+.activity-row-btn:hover { background: var(--bg); }
+.activity-summary { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activity-meta { font-size: 11px; }
 .layer-rename, .layer-lock, .layer-delete { flex-shrink: 0; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 4px; background: transparent; color: var(--muted); }
 .layer-rename:hover, .layer-lock:hover, .layer-delete:hover { background: var(--line); color: var(--text); }
 .layer-lock.on { color: var(--accent); }

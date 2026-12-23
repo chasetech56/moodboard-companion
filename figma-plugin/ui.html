@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body {
+      font-family: Inter, -apple-system, "Segoe UI", sans-serif;
+      margin: 0;
+      padding: 16px;
+      color: #1a1a1a;
+      background: #ffffff;
+    }
+    h1 { font-size: 14px; font-weight: 600; margin: 0 0 4px; }
+    p { font-size: 12px; color: #666; margin: 0 0 12px; line-height: 1.4; }
+    button {
+      width: 100%;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #fff;
+      background: #2f6fed;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    button:active { background: #2459c4; }
+    #status { margin-top: 10px; font-size: 12px; color: #2f6fed; white-space: normal; }
+    #status.error { color: #b3261e; }
+  </style>
+</head>
+<body>
+  <h1>Send to Moodboard</h1>
+  <p>Sends the current selection (or the topmost frame) to the open Moodboard app, where it lands in the Shelf.</p>
+  <button id="send">Send selection</button>
+  <p id="status"></p>
+
+  <script>
+    // The localhost receiver the desktop app runs (src-tauri/src/plugin_server.rs).
+    var RECEIVER = "http://127.0.0.1:43872/upload";
+    var send = document.getElementById("send");
+    var status = document.getElementById("status");
+
+    function setStatus(text, isError) {
+      status.textContent = text;
+      status.className = isError ? "error" : "";
+    }
+
+    send.onclick = function () {
+      setStatus("Exporting…");
+      parent.postMessage({ pluginMessage: { type: "send" } }, "*");
+    };
+
+    window.onmessage = async function (event) {
+      var msg = event.data.pluginMessage;
+      if (!msg) return;
+      if (msg.type === "error") {
+        setStatus(msg.message, true);
+        return;
+      }
+      if (msg.type === "image") {
+        try {
+          // text/plain body on purpose: a "simple" content type, so the
+          // cross-origin fetch needs no CORS preflight; the server answers
+          // with Access-Control-Allow-Origin: * so this can read the status.
+          var res = await fetch(RECEIVER, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain" },
+            body: msg.base64
+          });
+          if (res.ok) {
+            setStatus('Sent "' + msg.name + '" — it\'s in the Shelf.');
+          } else {
+            setStatus("Moodboard answered " + res.status + ". Is the app running?", true);
+          }
+        } catch (e) {
+          setStatus("Couldn't reach Moodboard — is the app running?", true);
+        }
+      }
+    };
+  </script>
+</body>
+</html>

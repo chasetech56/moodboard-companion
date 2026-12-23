@@ -20,7 +20,7 @@ import { copyText, imageSize, readFileAsDataUrl } from "./lib/clipboard";
 import { createComment, createDrawing, createFont, createImage, createLine, createNote, createPalette, createSection, createShape, createText } from "./lib/factory";
 import { extractPalette, reextract } from "./lib/palette";
 import { appendImageToBoard, duplicateBoardOnDisk, listBoardsFromDisk, resolveImageSrc, slugify, uniqueBoardName } from "./lib/storage";
-import { cropAdjustedSize, type Crop } from "./lib/crop";
+import { cropAdjustedSize, FULL_CROP, type Crop } from "./lib/crop";
 import { alignItems, distributeItems, tidyToGrid, type AlignAxis } from "./lib/align";
 import { CropEditor } from "./components/CropEditor";
 import { boardTags, itemsWithTag } from "./lib/tags";
@@ -29,9 +29,22 @@ import { VersionHistory } from "./components/VersionHistory";
 import { formatColor } from "./lib/color";
 import { exportBoardAsHtml, exportBoardAsPdf, exportBoardAsPng, exportBoardPackage } from "./lib/export";
 import { useSettings, type Settings } from "./lib/settings";
+import { runBackup } from "./lib/backup";
 import { loadShelfImage, removeShelfItem, startShelfWatch, stopShelfWatch, watchShelfChanges, clearShelf, setShelfMaxItems, setShelfWatchFolder, type ShelfItem } from "./lib/shelf";
 
 const MODE_KEYS: Record<string, WindowMode> = { "1": "board", "2": "split", "3": "dock", "4": "float" };
+
+/** A shelf capture's display name on the board, from its source. */
+function shelfItemName(source: ShelfItem["source"]): string {
+  switch (source) {
+    case "screenshot":
+      return "Screenshot";
+    case "figma":
+      return "Figma export";
+    default:
+      return "Clipboard image";
+  }
+}
 
 // Browser preview (`npm run dev`) has no disk to list boards from, so it
 // skips the Home screen entirely and opens its one localStorage board.
@@ -220,6 +233,7 @@ export default function App() {
       // at all (exactly one possible board) — same guard as onHome above.
       onSaveAs={isDesktop ? saveBoardAs : undefined}
       onOpenSettings={() => setShowSettings(true)}
+      onUpdateSettings={updateSettings}
       tabs={isDesktop ? openTabs : undefined}
       onSelectTab={selectTab}
       onCloseTab={closeTab}
@@ -230,13 +244,14 @@ export default function App() {
 }
 
 function BoardScreen({
-  folder, onHome, onSaveAs, settings, onOpenSettings, tabs, onSelectTab, onCloseTab, onCycleTab, onNameChange,
+  folder, onHome, onSaveAs, settings, onOpenSettings, onUpdateSettings, tabs, onSelectTab, onCloseTab, onCycleTab, onNameChange,
 }: {
   folder: string;
   onHome?: () => void;
   onSaveAs?: (newFolder: string, newName: string) => void;
   settings: Settings;
   onOpenSettings: () => void;
+  onUpdateSettings: (patch: Partial<Settings>) => void;
   tabs?: OpenTab[];
   onSelectTab: (folder: string) => void;
   onCloseTab: (folder: string) => void;
@@ -287,6 +302,32 @@ function BoardScreen({
   // removal, or Clear all), so the badge count and the open panel both stay
   // current with no polling needed here.
   useEffect(() => watchShelfChanges(setShelfItems), []);
+
+  // Auto-backup (task 55): mirror ~/Moodboards to the user's backup folder a
+  // few seconds after a save completes (saveStatus "saving" → "saved"), so a
+  // burst of edits backs up once rather than per keystroke/drag-frame. Backup
+  // is app-wide (all boards), so "a save happened anywhere" is all this needs;
+  // Settings' manual "Back up now" button covers the rest. Failures don't
+  // toast here — an unmounted backup folder would nag on every save; Settings'
+  // own button surfaces the same error with a message.
+  const backupTimer = useRef<number | undefined>(undefined);
+  const prevSaveStatusRef = useRef(storeMeta.saveStatus);
+  useEffect(() => {
+    const prev = prevSaveStatusRef.current;
+    prevSaveStatusRef.current = storeMeta.saveStatus;
+    const justSaved = prev === "saving" && storeMeta.saveStatus === "saved";
+    if (!justSaved || !settings.backupDir) return;
+    window.clearTimeout(backupTimer.current);
+    backupTimer.current = window.setTimeout(() => {
+      void runBackup(settings.backupDir!)
+        .then((r) => {
+          if (r) onUpdateSettings({ lastBackupAt: r.backedUpAtMs });
+        })
+        .catch(() => {});
+    }, 5000);
+  }, [storeMeta.saveStatus, settings.backupDir, onUpdateSettings]);
+
+  useEffect(() => () => window.clearTimeout(backupTimer.current), []);
 
   const copy = useCallback(async (text: string, label: string) => {
     showToast((await copyText(text)) ? `Copied ${label}` : "Couldn't copy");
@@ -577,7 +618,7 @@ function BoardScreen({
     const src = await loadShelfImage(item.filename);
     if (!src) return showToast("Couldn't load that image");
     const { x, y } = viewCenter();
-    const created = createImage(x, y, src, item.source === "screenshot" ? "Screenshot" : "Clipboard image", await imageSize(src));
+    const created = createImage(x, y, src, shelfItemName(item.source), await imageSize(src));
     if (item.sourceUrl) created.sourceUrl = item.sourceUrl;
     dispatch({ type: "add", item: created, select: true });
     void removeShelfItem(item.id);
@@ -591,7 +632,7 @@ function BoardScreen({
     const src = await loadShelfImage(item.filename);
     if (!src) return showToast("Couldn't load that image");
     try {
-      await appendImageToBoard(targetFolder, src, item.source === "screenshot" ? "Screenshot" : "Clipboard image", item.sourceUrl);
+      await appendImageToBoard(targetFolder, src, shelfItemName(item.source), item.sourceUrl);
       void removeShelfItem(item.id);
       showToast(`Added to "${boardName}"`);
     } catch {
@@ -682,6 +723,31 @@ function BoardScreen({
     const { w, h } = cropAdjustedSize(crop, naturalW, naturalH, image.w);
     dispatch({ type: "update", id: image.id, patch: { crop, w, h } });
   };
+  // The Inspector's one-click "Reset crop" (bypassing the editor) — found,
+  // while auditing for bugs, to only ever clear `crop` and leave the box at
+  // whatever size the crop itself had left it. Since cropImageStyle assumes
+  // the box's aspect already matches the crop rectangle's (enforced at
+  // commit, never on reset), the "un-cropped" image then renders through
+  // plain object-fit: cover into that still-cropped-shaped box — i.e. still
+  // visibly cropped, just to a different, arbitrary sub-rectangle, which is
+  // the opposite of what "reset" promises. Mirrors the editor's own
+  // Reset+Done flow (resetCrop below computes the same cropAdjustedSize a
+  // full-image crop would, just without opening the modal for it).
+  const resetCrop = async (imageId: string) => {
+    const image = board.items.find((i) => i.id === imageId);
+    if (!image || image.type !== "image") return;
+    const src = await resolveImageSrc(folder, image);
+    if (!src) return showToast("Couldn't read this image");
+    const natural = await new Promise<{ w: number; h: number } | null>((resolve) => {
+      const probe = new Image();
+      probe.onload = () => resolve({ w: probe.naturalWidth, h: probe.naturalHeight });
+      probe.onerror = () => resolve(null);
+      probe.src = src;
+    });
+    if (!natural) return showToast("Couldn't read this image");
+    const { w, h } = cropAdjustedSize(FULL_CROP, natural.w, natural.h, image.w);
+    dispatch({ type: "update", id: image.id, patch: { crop: undefined, w, h } });
+  };
 
   // Version history (task 52) — desktop-only, same guard as "Save as…"/
   // Package export, since it reads/writes a <folder>/snapshots/ directory
@@ -696,6 +762,19 @@ function BoardScreen({
   const pickTag = (tag: string) => {
     dispatch({ type: "select", ids: itemsWithTag(board.items, tag) });
     setShowTagFilter(false);
+  };
+
+  // Clicking a Recent-activity row (ActivityPanel, task 58) jumps straight
+  // to whichever of its items are still on the board — unlike pickTag
+  // above, this also zooms in, since the point of clicking a specific past
+  // change is to go look at it, not just to browse a list of many matches.
+  // Uses zoomToItems (not zoomToSelection) specifically because this fires
+  // a fresh "select" in the same gesture — state.selectedIds wouldn't have
+  // updated yet by the time the zoom call runs, so zoomToSelection would
+  // zoom to whatever was selected *before* this click, not the new ids.
+  const jumpToActivity = (ids: string[]) => {
+    dispatch({ type: "select", ids });
+    canvasRef.current?.zoomToItems(ids);
   };
 
   // Paste images, image links or plain text (as a note).
@@ -1020,6 +1099,7 @@ function BoardScreen({
               onCopy={(text, label) => void copy(text, label)}
               onExtractPalette={(id) => void extractFromImage(id)}
               onCropImage={(id) => void openCropEditor(id)}
+              onResetCrop={(id) => void resetCrop(id)}
               onReextract={(p) => void reextractPalette(p)}
               onExport={handleExport}
               flushSave={storeMeta.flushSave}
@@ -1034,6 +1114,7 @@ function BoardScreen({
               onShowVersionHistory={isDesktop ? () => setShowVersionHistory(true) : undefined}
               exportScale={settings.exportScale}
               onRequestDelete={requestDelete}
+              onJumpToItems={jumpToActivity}
             />
           )}
           {showShelf && (

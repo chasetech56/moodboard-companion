@@ -32,7 +32,7 @@ import { alignItems, distributeItems, tidyToGrid, type AlignAxis } from "../lib/
 import type { Action } from "../store";
 import type { Board, ColorFormat, FontItem, FontRole, Item, PaletteItem } from "../types";
 import { contrastRatio, contrastVerdict, formatColor, notePalette, paletteAsCss } from "../lib/color";
-import { addTag, removeTag } from "../lib/tags";
+import { addTag, boardTags, removeTag } from "../lib/tags";
 import { suggestColors } from "../lib/paletteSuggest";
 import { closestWeight, findFontMeta, useFontCatalog, type FontFamilyMeta } from "../lib/fonts";
 import {
@@ -47,6 +47,7 @@ import {
 import { ColorField } from "./ColorField";
 import { FontPicker } from "./FontPicker";
 import { LayersPanel } from "./LayersPanel";
+import { ActivityPanel } from "./ActivityPanel";
 
 const ALL_WEIGHTS = [100, 200, 300, 400, 500, 600, 700, 800, 900];
 
@@ -73,6 +74,7 @@ type Props = {
   onCopy: (text: string, label: string) => void;
   onExtractPalette: (imageId: string) => void;
   onCropImage: (imageId: string) => void;
+  onResetCrop: (imageId: string) => void;
   onReextract: (palette: PaletteItem) => void;
   onExport: (result: Promise<boolean>, label: string) => void;
   pickingPaletteId: string | null;
@@ -100,11 +102,14 @@ type Props = {
    *  everywhere an item can be deleted — not just the keyboard shortcut and
    *  command palette. */
   onRequestDelete: (ids: string[]) => void;
+  /** Clicking a Recent-activity row (ActivityPanel) selects and zooms to
+   *  whichever of that change's items still exist on the board. */
+  onJumpToItems: (ids: string[]) => void;
 };
 
 export function Inspector({
-  board, folder, selected, dispatch, format, setFormat, onCopy, onExtractPalette, onCropImage, onReextract, onExport, pickingPaletteId, onToggleEyedropper,
-  attachingNoteId, onToggleAttach, tool, penStyle, onChangePenStyle, onSaveAs, onShowVersionHistory, exportScale, onRequestDelete, flushSave,
+  board, folder, selected, dispatch, format, setFormat, onCopy, onExtractPalette, onCropImage, onResetCrop, onReextract, onExport, pickingPaletteId, onToggleEyedropper,
+  attachingNoteId, onToggleAttach, tool, penStyle, onChangePenStyle, onSaveAs, onShowVersionHistory, exportScale, onRequestDelete, flushSave, onJumpToItems,
 }: Props) {
   const item = selected.length === 1 ? selected[0] : null;
   const { installed, google, googleLoaded, retryGoogle } = useFontCatalog(item?.type === "font");
@@ -116,7 +121,7 @@ export function Inspector({
   if (selected.length > 1) {
     return (
       <aside className="inspector" aria-label="Inspector">
-        <MultiSelectContent selected={selected} dispatch={dispatch} onRequestDelete={onRequestDelete} />
+        <MultiSelectContent board={board} selected={selected} dispatch={dispatch} onRequestDelete={onRequestDelete} />
         {penOptions}
         <div className="field">
           <span className="label">Layers</span>
@@ -177,6 +182,7 @@ export function Inspector({
           <span className="label">Layers</span>
           <LayersPanel board={board} selected={selected} dispatch={dispatch} onRequestDelete={onRequestDelete} />
         </div>
+        <ActivityPanel history={board.history} items={board.items} onJump={onJumpToItems} />
       </aside>
     );
   }
@@ -213,7 +219,7 @@ export function Inspector({
             Crop image
           </button>
           {item.crop && (
-            <button className="btn" onClick={() => dispatch({ type: "update", id: item.id, patch: { crop: undefined } })}>
+            <button className="btn" onClick={() => onResetCrop(item.id)}>
               Reset crop
             </button>
           )}
@@ -417,7 +423,11 @@ export function Inspector({
           images/palettes/fonts/notes — a pinned section (or any wireframe
           item below) would just vanish there, so the toggle would look
           broken rather than inert. */}
-      <TagsField tags={item.tags} onChange={(tags) => dispatch({ type: "update", id: item.id, patch: { tags } })} />
+      <TagsField
+        tags={item.tags}
+        suggestions={boardTags(board.items).map((t) => t.tag)}
+        onChange={(tags) => dispatch({ type: "update", id: item.id, patch: { tags } })}
+      />
       {!["section", "shape", "line", "text", "drawing", "comment"].includes(item.type) && pinToggle}
       {lockToggle}
       <button
@@ -468,7 +478,7 @@ function PenToolOptions({ penStyle, onChangePenStyle }: { penStyle: PenStyle; on
   );
 }
 
-function MultiSelectContent({ selected, dispatch, onRequestDelete }: { selected: Item[]; dispatch: Dispatch<Action>; onRequestDelete: (ids: string[]) => void }) {
+function MultiSelectContent({ board, selected, dispatch, onRequestDelete }: { board: Board; selected: Item[]; dispatch: Dispatch<Action>; onRequestDelete: (ids: string[]) => void }) {
   const ids = selected.map((i) => i.id);
   const allLocked = selected.every((i) => i.locked);
   const anyLocked = selected.some((i) => i.locked);
@@ -564,6 +574,7 @@ function MultiSelectContent({ selected, dispatch, onRequestDelete }: { selected:
           {allLocked ? "Unlock all" : "Lock all"}
         </button>
       </div>
+      <BulkTagsField board={board} selected={selected} dispatch={dispatch} />
       <button
         className="btn danger"
         disabled={allLocked}
@@ -574,6 +585,61 @@ function MultiSelectContent({ selected, dispatch, onRequestDelete }: { selected:
         Delete
       </button>
     </>
+  );
+}
+
+/**
+ * Bulk tagging (task 46 left this as "not attempted" — only the
+ * single-item Inspector could set tags, so tagging several items at once
+ * meant doing it one at a time). Shows the union of tags already on *any*
+ * selected item as removable chips — removing one strips it from every
+ * selected item that carries it, not just one — plus the same
+ * `TagAutocompleteInput` the single-item field uses to add a tag to every
+ * selected item in one go. One `updateMany` dispatch per edit (not one
+ * `update` per item) so this is a single undo step, same "compute many
+ * patches, one dispatch" shape as align/distribute/tidy's own `arrange`.
+ */
+function BulkTagsField({ board, selected, dispatch }: { board: Board; selected: Item[]; dispatch: Dispatch<Action> }) {
+  const union: string[] = [];
+  const seenLower = new Set<string>();
+  for (const it of selected) {
+    for (const t of it.tags ?? []) {
+      const key = t.toLowerCase();
+      if (!seenLower.has(key)) {
+        seenLower.add(key);
+        union.push(t);
+      }
+    }
+  }
+
+  const applyToAll = (fn: (tags: string[] | undefined) => string[]) => {
+    dispatch({ type: "updateMany", patches: selected.map((it) => ({ id: it.id, patch: { tags: fn(it.tags) } })) });
+  };
+
+  return (
+    <label className="field">
+      <span className="label">Tags</span>
+      <div className="tags-field">
+        {union.map((t) => (
+          <span key={t} className="item-tag-chip">
+            {t}
+            <button type="button" aria-label={`Remove tag ${t} from all selected`} onClick={() => applyToAll((tags) => removeTag(tags, t))}>
+              <X size={11} />
+            </button>
+          </span>
+        ))}
+        <TagAutocompleteInput
+          suggestions={boardTags(board.items).map((t) => t.tag)}
+          excluded={union}
+          hasChips={union.length > 0}
+          onCommit={(tag) => applyToAll((tags) => addTag(tags, tag))}
+          onBackspaceEmpty={() => {
+            if (union.length) applyToAll((tags) => removeTag(tags, union[union.length - 1]));
+          }}
+        />
+      </div>
+      <p className="muted">Applies to all {selected.length} selected items.</p>
+    </label>
   );
 }
 
@@ -802,16 +868,14 @@ function PaletteInspector({ palette, dispatch, format, setFormat, onCopy, onReex
  * `ItemBase` field, not content. Type-and-Enter (or a comma) commits a tag;
  * Backspace on an empty draft deletes the last one, the common chip-input
  * convention; each chip also has its own × to remove it directly.
+ *
+ * `suggestions` (every distinct tag already used anywhere on the board) backs
+ * the autocomplete dropdown in `TagAutocompleteInput` below — added so
+ * typing "ref" surfaces an already-used "Reference" tag instead of silently
+ * inviting a near-duplicate like "refs" or "Ref " (task 46 shipped tags with
+ * no suggestion UI at all; this closes that gap).
  */
-function TagsField({ tags, onChange }: { tags: string[] | undefined; onChange: (tags: string[]) => void }) {
-  const [draft, setDraft] = useState("");
-
-  const commit = () => {
-    if (!draft.trim()) return;
-    onChange(addTag(tags, draft));
-    setDraft("");
-  };
-
+function TagsField({ tags, suggestions, onChange }: { tags: string[] | undefined; suggestions: string[]; onChange: (tags: string[]) => void }) {
   return (
     <label className="field">
       <span className="label">Tags</span>
@@ -824,32 +888,118 @@ function TagsField({ tags, onChange }: { tags: string[] | undefined; onChange: (
             </button>
           </span>
         ))}
-        <input
-          className="item-tag-input"
-          value={draft}
-          placeholder={tags?.length ? "" : "Add a tag…"}
-          onChange={(e) => {
-            if (e.target.value.endsWith(",")) {
-              const next = e.target.value.slice(0, -1);
-              if (next.trim()) {
-                onChange(addTag(tags, next));
-                setDraft("");
-                return;
-              }
-            }
-            setDraft(e.target.value);
+        <TagAutocompleteInput
+          suggestions={suggestions}
+          excluded={tags ?? []}
+          hasChips={!!tags?.length}
+          onCommit={(tag) => onChange(addTag(tags, tag))}
+          onBackspaceEmpty={() => {
+            if (tags?.length) onChange(removeTag(tags, tags[tags.length - 1]));
           }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              commit();
-            } else if (e.key === "Backspace" && draft === "" && tags?.length) {
-              onChange(removeTag(tags, tags[tags.length - 1]));
-            }
-          }}
-          onBlur={commit}
         />
       </div>
     </label>
+  );
+}
+
+/**
+ * The text input + suggestion dropdown shared by both tag fields above —
+ * split out specifically so the single-item and bulk (multi-select) tag
+ * fields don't each carry their own copy of the same autocomplete logic.
+ * Matching candidates (substring, case-insensitive, already-applied ones
+ * excluded) only show once there's a non-empty draft, capped at 6 — this is
+ * meant to catch "you probably mean this existing tag", not browse the
+ * board's whole tag list. Arrow keys move the highlight, Enter commits
+ * whichever is highlighted (or the typed text if no suggestion is
+ * highlighted), Escape clears the draft without closing the whole field —
+ * same "don't let an inner Escape bubble to something else" caution
+ * `ConfirmDialog` already takes (task 36), just via `stopPropagation` here
+ * since there's no dialog-level handler to protect against.
+ */
+function TagAutocompleteInput({
+  suggestions,
+  excluded,
+  hasChips,
+  onCommit,
+  onBackspaceEmpty,
+}: {
+  suggestions: string[];
+  excluded: string[];
+  hasChips: boolean;
+  onCommit: (tag: string) => void;
+  onBackspaceEmpty: () => void;
+}) {
+  const [draft, setDraft] = useState("");
+  const [highlight, setHighlight] = useState(0);
+
+  const excludedLower = new Set(excluded.map((t) => t.toLowerCase()));
+  const query = draft.trim().toLowerCase();
+  const matches = query
+    ? suggestions.filter((t) => !excludedLower.has(t.toLowerCase()) && t.toLowerCase().includes(query)).slice(0, 6)
+    : [];
+  const activeHighlight = Math.min(highlight, Math.max(matches.length - 1, 0));
+
+  const commit = (tag: string) => {
+    if (!tag.trim()) return;
+    onCommit(tag);
+    setDraft("");
+    setHighlight(0);
+  };
+
+  return (
+    <div className="tag-autocomplete">
+      <input
+        className="item-tag-input"
+        value={draft}
+        placeholder={hasChips ? "" : "Add a tag…"}
+        onChange={(e) => {
+          if (e.target.value.endsWith(",")) {
+            const next = e.target.value.slice(0, -1);
+            if (next.trim()) {
+              commit(next);
+              return;
+            }
+          }
+          setDraft(e.target.value);
+          setHighlight(0);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" && matches.length) {
+            e.preventDefault();
+            setHighlight((h) => (Math.min(h, matches.length - 1) + 1) % matches.length);
+          } else if (e.key === "ArrowUp" && matches.length) {
+            e.preventDefault();
+            setHighlight((h) => (Math.min(h, matches.length - 1) - 1 + matches.length) % matches.length);
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            commit(matches[activeHighlight] ?? draft);
+          } else if (e.key === "Escape" && draft) {
+            e.stopPropagation();
+            setDraft("");
+          } else if (e.key === "Backspace" && draft === "") {
+            onBackspaceEmpty();
+          }
+        }}
+        onBlur={() => commit(draft)}
+      />
+      {matches.length > 0 && (
+        <ul className="tag-suggest-list" role="listbox">
+          {matches.map((t, i) => (
+            <li
+              key={t}
+              role="option"
+              aria-selected={i === activeHighlight}
+              className={i === activeHighlight ? "highlighted" : undefined}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                commit(t);
+              }}
+            >
+              {t}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

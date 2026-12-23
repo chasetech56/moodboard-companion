@@ -18,6 +18,7 @@ import {
 import type { FontRole } from "../types";
 import { DEFAULT_SETTINGS, type ExportFormat, type PanelLayout, type Settings, type Theme } from "../lib/settings";
 import { getBoardsDir, revealBoardsDir } from "../lib/storage";
+import { revealPath, runBackup } from "../lib/backup";
 import { chooseFolder } from "../lib/shelf";
 import { BOOKMARKLET_CODE, bookmarkletHref } from "../lib/bookmarklet";
 import { isDesktop } from "../lib/window";
@@ -121,10 +122,26 @@ function ThemePane({ tone }: { tone: "light" | "dark" }) {
 export function SettingsScreen({ settings, onUpdate, onBack, onAbout }: Props) {
   const [boardsDir, setBoardsDir] = useState<string | null>(null);
   const [active, setActive] = useState<SectionId>("appearance");
+  const [backupError, setBackupError] = useState<string | null>(null);
 
   useEffect(() => {
     void getBoardsDir().then(setBoardsDir);
   }, []);
+
+  // "Back up now" — mirrors every board to the chosen folder right away
+  // (the same command the debounced auto-backup uses), then records the
+  // timestamp so the row can show "last backup".
+  const handleBackupNow = async () => {
+    if (!settings.backupDir) return;
+    setBackupError(null);
+    try {
+      const result = await runBackup(settings.backupDir);
+      if (result) onUpdate({ lastBackupAt: result.backedUpAtMs });
+    } catch (err) {
+      console.error("Could not back up boards", err);
+      setBackupError("Couldn't back up — is the backup folder still available?");
+    }
+  };
 
   const sections = SECTIONS.filter((s) => !s.desktopOnly || isDesktop);
 
@@ -493,6 +510,60 @@ export function SettingsScreen({ settings, onUpdate, onBack, onAbout }: Props) {
                     Reveal in Finder
                   </button>
                 </SettingsRow>
+
+                <SettingsRow
+                  title="Back up boards"
+                  description={
+                    settings.backupDir
+                      ? `Copies every board to "${settings.backupDir}" after each save — a safety copy, not a sync. Nothing is ever restored from it automatically.${
+                          settings.lastBackupAt ? ` Last backup ${new Date(settings.lastBackupAt).toLocaleString()}.` : ""
+                        }`
+                      : "Optional: keep a second copy of every board in a folder you choose (e.g. inside iCloud or Dropbox), so losing this Mac doesn't lose your boards."
+                  }
+                  stacked
+                >
+                  {settings.backupDir ? (
+                    <>
+                      <p className="muted settings-path">{settings.backupDir}</p>
+                      <div className="row">
+                        <button className="btn" onClick={() => void handleBackupNow()}>
+                          <Download size={14} />
+                          Back up now
+                        </button>
+                        <button className="btn" onClick={() => void revealPath(settings.backupDir!)}>
+                          <FolderOpen size={14} />
+                          Reveal in Finder
+                        </button>
+                        <button
+                          className="btn"
+                          onClick={() => {
+                            setBackupError(null);
+                            onUpdate({ backupDir: null, lastBackupAt: null });
+                          }}
+                        >
+                          Stop backing up
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <button
+                      className="btn"
+                      onClick={() =>
+                        void chooseFolder("Choose a backup folder").then((folder) => {
+                          if (folder) onUpdate({ backupDir: folder });
+                        })
+                      }
+                    >
+                      <FolderOpen size={14} />
+                      Choose backup folder…
+                    </button>
+                  )}
+                  {backupError && (
+                    <p className="muted" role="alert" style={{ color: "#b3261e" }}>
+                      {backupError}
+                    </p>
+                  )}
+                </SettingsRow>
               </SettingsPage>
             )}
 
@@ -547,7 +618,7 @@ export function SettingsScreen({ settings, onUpdate, onBack, onAbout }: Props) {
             {active === "reset" && (
               <SettingsPage id="reset">
                 <SettingsRow
-                  description="Resets everything on this page — theme, accent color, panel layout, new-board defaults, grid, pen defaults, export settings, shelf watching, your display name, and the window-mode-memory and delete-confirmation toggles. Doesn't touch any board."
+                  description="Resets everything on this page — theme, accent color, panel layout, new-board defaults, grid, pen defaults, export settings, shelf watching, startup behavior, reduce motion, your display name, your backup folder, and the window-mode-memory and delete-confirmation toggles. Doesn't touch any board."
                   stacked
                 >
                   <button className="btn danger" onClick={() => onUpdate(DEFAULT_SETTINGS)}>

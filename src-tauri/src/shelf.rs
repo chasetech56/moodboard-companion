@@ -151,6 +151,23 @@ fn push_item(app: &AppHandle, state: &ShelfState, filename: String, source: &str
     }
 }
 
+/// Ingests an image received over the localhost plugin channel (task 56's
+/// Figma plugin, plugin_server.rs) into the Shelf — the same place clipboard/
+/// screenshot captures land, so the user picks it up from the Shelf panel
+/// exactly like any other capture. Unlike the background watch loop (which is
+/// deliberately gated behind the Settings "watch" toggle), this is an
+/// explicit, user-initiated "Send to Moodboard" and is always allowed.
+pub fn ingest_external_image(app: &AppHandle, bytes: &[u8], source: &str) -> Result<(), String> {
+    let dir = shelf_dir(app)?;
+    let images_dir = dir.join("images");
+    fs::create_dir_all(&images_dir).map_err(|e| e.to_string())?;
+    let filename = format!("{}.png", new_id());
+    fs::write(images_dir.join(&filename), bytes).map_err(|e| e.to_string())?;
+    let state = app.state::<ShelfState>();
+    push_item(app, &state, filename, source, None);
+    Ok(())
+}
+
 fn encode_rgba_to_png(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>, String> {
     let mut buf = Vec::new();
     {

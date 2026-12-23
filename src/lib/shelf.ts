@@ -13,7 +13,7 @@ export type ShelfItem = {
   id: string;
   filename: string;
   capturedAt: number;
-  source: "clipboard" | "screenshot" | "folder";
+  source: "clipboard" | "screenshot" | "folder" | "figma";
   /** The page a capture came from — set only when the capture bookmarklet
    *  wrote it alongside the image (see shelf.rs's `poll_clipboard`). */
   sourceUrl?: string;

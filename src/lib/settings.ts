@@ -98,6 +98,14 @@ export type Settings = {
    *  and it's not shown anywhere board content itself is shown (exports,
    *  the canvas). Blank (default) keeps the original "You". */
   displayName: string;
+  /** A folder (full path, or `null` for none) to mirror every board into as
+   *  a safety copy — `~/Moodboards` is copied to
+   *  `<backupDir>/Moodboards-backup/` after each save plus a manual "Back up
+   *  now" button (task 55). Backup ≠ sync: no accounts, no merge, no restore
+   *  UI — it exists only so losing a Mac doesn't lose every board. */
+  backupDir: string | null;
+  /** When `run_backup` last completed (epoch ms), shown in Settings → Storage. */
+  lastBackupAt: number | null;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -123,6 +131,8 @@ export const DEFAULT_SETTINGS: Settings = {
   reduceMotion: false,
   defaultNoteColor: null,
   displayName: "",
+  backupDir: null,
+  lastBackupAt: null,
 };
 
 const STORAGE_KEY = "moodboard-settings";

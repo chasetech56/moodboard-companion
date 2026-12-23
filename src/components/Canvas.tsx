@@ -200,7 +200,7 @@ function connectorLine(a: Item, b: Item): { x1: number; y1: number; x2: number; 
  *  state (viewportSize, the pixel size `view` has to fit into), so this is
  *  simpler than threading a request/handled pair of props through for what
  *  App.tsx's keyboard shortcuts need to trigger directly. */
-export type CanvasHandle = { zoomToFit: () => void; zoomToSelection: () => void };
+export type CanvasHandle = { zoomToFit: () => void; zoomToSelection: () => void; zoomToItems: (ids: string[]) => void };
 
 export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({
   state, dispatch, grayscale, onCopyColor, onDropFiles, picking, onPick, attachPicking, onAttachPick, onAttachDrop, onDraw,
@@ -285,6 +285,17 @@ export const Canvas = forwardRef<CanvasHandle, Props>(function Canvas({
         },
         zoomToSelection: () => {
           const sel = items.filter((it) => state.selectedIds.includes(it.id));
+          if (sel.length) frameRect(boundsOf(sel));
+        },
+        // Frames a given set of item ids directly, rather than reading
+        // `state.selectedIds` — for a caller (ActivityPanel's jump-to-item,
+        // task 58) that dispatches a fresh "select" and wants to zoom to it
+        // in the same gesture: `state.selectedIds` wouldn't have the new
+        // selection yet (React hasn't re-rendered this closure), but `items`
+        // itself is unaffected by a selection change, so this has no such
+        // staleness problem.
+        zoomToItems: (ids: string[]) => {
+          const sel = items.filter((it) => ids.includes(it.id));
           if (sel.length) frameRect(boundsOf(sel));
         },
       };

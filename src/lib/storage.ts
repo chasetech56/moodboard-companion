@@ -244,6 +244,7 @@ export type BoardSummary = {
   sections: string[];
   tags: string[];
   comments: string[];
+  texts: string[];
 };
 
 /** Lists every board under ~/Moodboards, newest first, for the Home screen. */

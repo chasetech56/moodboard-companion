@@ -75,6 +75,8 @@ function matchBoard(b: BoardSummary, query: string): { match: boolean; reason?: 
   if (tag) return { match: true, reason: `Tag: ${tag}` };
   const comment = b.comments.find((c) => c.toLowerCase().includes(q));
   if (comment) return { match: true, reason: `Comment: "${snippet(comment)}"` };
+  const text = b.texts.find((t) => t.toLowerCase().includes(q));
+  if (text) return { match: true, reason: `Text: "${snippet(text)}"` };
   return { match: false };
 }
 

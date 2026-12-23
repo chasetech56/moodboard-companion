@@ -1,6 +1,8 @@
+mod backup;
 mod export;
 mod fonts;
 mod package;
+mod plugin_server;
 mod shelf;
 mod snapshots;
 mod storage;
@@ -18,6 +20,14 @@ pub fn run() {
             // (a Settings toggle, off by default), so this alone doesn't
             // start reading the clipboard.
             tauri::async_runtime::spawn(shelf::run_watch_loop(app.handle().clone()));
+
+            // Localhost receiver for the Figma plugin (task 56, plugin_server.rs):
+            // a tiny 127.0.0.1 HTTP listener the plugin POSTs an exported
+            // selection to, which lands in the Shelf. Always-on and idle (one
+            // thread blocked on accept), like the shelf loop above; it only
+            // ever writes into ~/Moodboards/.shelf/ in response to an explicit
+            // POST, never reads anything unprompted.
+            plugin_server::spawn_plugin_server(app.handle().clone());
 
             // ⌃⌥M (Control+Option+M) shows or hides the Float window from any
             // app, per the wireframe. Only the hotkey lives here; what it does
@@ -120,6 +130,8 @@ pub fn run() {
             storage::reveal_boards_dir,
             storage::duplicate_board,
             storage::delete_board,
+            backup::run_backup,
+            backup::reveal_path,
             fonts::list_system_fonts,
             fonts::list_google_fonts,
             export::choose_save_path,
