@@ -108,5 +108,5 @@ product context and the next tasks, so you can start with something like
 
 ## Status
 
-Internal/personal project, pre-launch. No license file yet — all rights
-reserved by default until one is added.
+Internal/personal project, pre-launch. See `LICENSE` — all rights
+reserved; the code is public for reference, not for reuse.
